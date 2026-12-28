@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daftar Hadir Sekolah</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Font & Icon -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <!-- SheetJS untuk Unduh Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <!-- Firebase SDK (Compat v10 agar berjalan tanpa bundler/npm) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
+</head>
+<body>
+  <!-- Lapisan Latar Belakang (taruh file background.jpg sejajar index.html untuk gambar kustom) -->
+  <div class="bg-layer" aria-hidden="true"></div>
+  <div class="bg-overlay" aria-hidden="true"></div>
+
+  <!-- Header & Floating Pill Navigation -->
+  <header class="app-header no-print">
+    <div class="brand-bar">
+      <div class="brand-left">
+        <div class="brand-logo"><i class="fa-solid fa-school"></i></div>
+        <div>
+          <h1 class="brand-title" id="headerSchoolName">Sistem Daftar Hadir Sekolah</h1>
+          <div class="brand-meta">
+            <span id="syncStatus" class="sync-badge sync-local"><i class="fa-solid fa-circle-dot"></i> Penyimpanan Lokal</span>
+            <span id="yearLockBadge" class="lock-badge hidden"><i class="fa-solid fa-lock"></i> Tahun Terkunci (Baca Saja)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="brand-right">
+        <div class="year-control">
+          <i class="fa-regular fa-calendar-days"></i>
+          <select id="yearSelect" aria-label="Pilih Tahun"></select>
+          <button id="btnAddYear" class="btn-icon-mini admin-only" title="Tambah Tahun Berikutnya">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+        <button id="btnAuthToggle" class="btn-auth">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Login Admin</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Pill Navigation dengan Expanding Label (Tanpa Angka) -->
+    <nav class="pill-nav" id="mainNav" aria-label="Menu Utama">
+      <button class="nav-pill active" data-view="data-umum">
+        <span class="pill-icon ic-umum"><i class="fa-solid fa-building-columns"></i></span>
+        <span class="pill-label">Data Umum</span>
+      </button>
+      <button class="nav-pill" data-view="identitas">
+        <span class="pill-icon ic-identitas"><i class="fa-solid fa-id-card-clip"></i></span>
+        <span class="pill-label">Identitas</span>
+      </button>
+      <button class="nav-pill" data-view="absensi">
+        <span class="pill-icon ic-absensi"><i class="fa-solid fa-clipboard-user"></i></span>
+        <span class="pill-label">Daftar Absensi</span>
+      </button>
+      <button class="nav-pill" data-view="rekap">
+        <span class="pill-icon ic-rekap"><i class="fa-solid fa-chart-column"></i></span>
+        <span class="pill-label">Rekap Absen</span>
+      </button>
+      <button class="nav-pill" data-view="mutasi">
+        <span class="pill-icon ic-mutasi"><i class="fa-solid fa-right-from-bracket"></i></span>
+        <span class="pill-label">Mutasi Keluar</span>
+      </button>
+      <button class="nav-pill" data-view="naik-lulus">
+        <span class="pill-icon ic-naik"><i class="fa-solid fa-graduation-cap"></i></span>
+        <span class="pill-label">Naik dan Lulus</span>
+      </button>
+      <button class="nav-pill" data-view="excel">
+        <span class="pill-icon ic-excel"><i class="fa-solid fa-file-excel"></i></span>
+        <span class="pill-label">Unduh Excel</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Kontainer Utama -->
+  <main class="app-main no-print">
+    <!-- Skeleton Screen -->
+    <div id="skeletonScreen" class="skeleton-wrap hidden" aria-hidden="true">
+      <div class="skeleton-card">
+        <div class="sk-line sk-w40 sk-h28"></div>
+        <div class="sk-line sk-w70"></div>
+        <div class="sk-grid">
+          <div class="sk-box"></div>
+          <div class="sk-box"></div>
+          <div class="sk-box"></div>
+        </div>
+        <div class="sk-table"></div>
+      </div>
+    </div>
+
+    <!-- Area Konten Dinamis -->
+    <section id="viewContainer" class="view-container"></section>
+  </main>
+
+  <!-- Area Khusus Cetak PDF A4 Landscape -->
+  <section id="printArea" class="print-area">
+    <div class="print-cover" id="printCover">
+      <div class="cover-line-1">PEMERINTAH KABUPATEN BURU SELATAN</div>
+      <div class="cover-line-2">DINAS PENDIDIKAN</div>
+      <div class="cover-line-3">SMP. NEGERI 07 WAESAMA</div>
+      <div class="cover-line-4">Alamat : Jalan Pattimura &ndash; Lena</div>
+    </div>
+    <hr class="print-thick-line">
+    <h2 class="print-main-title" id="printMainTitle"></h2>
+    <div class="print-sub-title" id="printSubTitle"></div>
+    <div id="printBody"></div>
+    <div class="print-signature" id="printSignature"></div>
+  </section>
+
+  <!-- Modal Login Admin -->
+  <div id="authModal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-backdrop" data-close-modal="authModal"></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close-modal="authModal" aria-label="Tutup">&times;</button>
+      <div class="modal-head-icon"><i class="fa-solid fa-user-shield"></i></div>
+      <h3 id="authModalTitle">Masuk Sebagai Admin</h3>
+      <p class="modal-desc">Silakan masuk menggunakan akun admin untuk menambah, mengubah, menghapus, memutasi, atau meluluskan data.</p>
+      <form id="loginForm" autocomplete="off">
+        <div class="form-group">
+          <label for="loginUsername">Nama Pengguna</label>
+          <input type="text" id="loginUsername" required placeholder="Masukkan nama pengguna">
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Kata Sandi</label>
+          <input type="password" id="loginPassword" required placeholder="Masukkan kata sandi">
+        </div>
+        <div id="loginError" class="form-error hidden"></div>
+        <button type="submit" class="btn-primary btn-block">
+          <i class="fa-solid fa-right-to-bracket"></i> Masuk
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah/Edit Dinamis -->
+  <div id="genericModal" class="modal hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="genericModal"></div>
+    <div class="modal-card modal-lg">
+      <button class="modal-close" data-close-modal="genericModal" aria-label="Tutup">&times;</button>
+      <h3 id="genericModalTitle">Formulir</h3>
+      <div id="genericModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Visual Feedback -->
+  <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+
+  <!-- Skrip Terpisah Sejajar index.html (tanpa subfolder js/) -->
+  <script src="admin.js" defer></script>
+  <script src="firebase-config.js" defer></script>
+  <script src="data-store.js" defer></script>
+  <script src="ui-core.js" defer></script>
+  <script src="data-umum.js" defer></script>
+  <script src="identitas.js" defer></script>
+  <script src="absensi.js" defer></script>
+  <script src="rekap.js" defer></script>
+  <script src="mutasi.js" defer></script>
+  <script src="naik-lulus.js" defer></script>
+  <script src="export-excel.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

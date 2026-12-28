@@ -1,0 +1,31 @@
+PANDUAN PENGGUNAAN & HUBUNGKAN FIREBASE
+========================================
+
+1. STRUKTUR FILE (SEJAJAR, TANPA SUBFOLDER)
+   Semua file berada satu baris/sejajar dengan index.html sehingga mudah di-upload
+   ke Firebase Hosting atau hosting biasa.
+
+2. MENGUBAH USERNAME & PASSWORD ADMIN
+   Buka file `admin.js` dengan Notepad / VS Code, lalu ubah nilai:
+   - username
+   - password
+   Username & password tidak pernah ditampilkan di halaman web.
+
+3. MENGHUBUNGKAN KE FIREBASE FIRESTORE
+   a. Buka https://console.firebase.google.com/
+   b. Buat project baru -> Aktifkan "Cloud Firestore" (mode produksi/tes).
+   c. Buka Project Settings -> Your apps -> pilih Web (</>).
+   d. Salin objek `firebaseConfig` ke dalam file `firebase-config.js`.
+   e. Selama `apiKey` masih kosong, web otomatis menggunakan localStorage browser
+      sehingga tetap bisa langsung dipakai tanpa error.
+
+4. MENGGANTI LATAR BELAKANG (BACKGROUND)
+   Cukup letakkan gambar latar belakang Anda dengan nama:
+   `background.jpg`
+   di folder yang sama (sejajar dengan index.html). Jika belum ada gambar,
+   web otomatis memakai gradasi warna tema #FF2CDF -> #0014FF.
+
+5. CETAK PDF & UNDUH EXCEL
+   - Klik tombol "Cetak PDF (A4 Landscape)" pada menu Rekap Absen / Daftar Lulus,
+     lalu pilih Tujuan: "Simpan sebagai PDF" dengan orientasi Landscape & kertas A4.
+   - Menu "Unduh Excel" membutuhkan koneksi internet untuk memuat SheetJS (CDN).
