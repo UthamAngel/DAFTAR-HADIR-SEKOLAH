@@ -12,8 +12,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <!-- SheetJS untuk Unduh Excel -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <!-- Firebase SDK (Compat v10 agar berjalan tanpa bundler/npm) -->
+  <!-- Firebase SDK (Compat v10: App, Auth, Firestore) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
 </head>
 <body>
@@ -118,28 +119,18 @@
     <div class="print-signature" id="printSignature"></div>
   </section>
 
-  <!-- Modal Login Admin -->
+  <!-- Modal Login Admin (Google / Gmail via Firebase Authentication) -->
   <div id="authModal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-backdrop" data-close-modal="authModal"></div>
     <div class="modal-card">
       <button class="modal-close" data-close-modal="authModal" aria-label="Tutup">&times;</button>
       <div class="modal-head-icon"><i class="fa-solid fa-user-shield"></i></div>
       <h3 id="authModalTitle">Masuk Sebagai Admin</h3>
-      <p class="modal-desc">Silakan masuk menggunakan akun admin untuk menambah, mengubah, menghapus, memutasi, atau meluluskan data.</p>
-      <form id="loginForm" autocomplete="off">
-        <div class="form-group">
-          <label for="loginUsername">Nama Pengguna</label>
-          <input type="text" id="loginUsername" required placeholder="Masukkan nama pengguna">
-        </div>
-        <div class="form-group">
-          <label for="loginPassword">Kata Sandi</label>
-          <input type="password" id="loginPassword" required placeholder="Masukkan kata sandi">
-        </div>
-        <div id="loginError" class="form-error hidden"></div>
-        <button type="submit" class="btn-primary btn-block">
-          <i class="fa-solid fa-right-to-bracket"></i> Masuk
-        </button>
-      </form>
+      <p class="modal-desc">Gunakan akun Google (Gmail) admin yang terdaftar untuk menambah, mengubah, menghapus, memutasi, atau meluluskan data.</p>
+      <div id="loginError" class="form-error hidden"></div>
+      <button type="button" id="btnGoogleLogin" class="btn-primary btn-block">
+        <i class="fa-brands fa-google"></i> Masuk dengan Google
+      </button>
     </div>
   </div>
 

@@ -1,10 +1,24 @@
-// Bootstrap Aplikasi Utama
+// Bootstrap Aplikasi Utama (dengan Firebase Google Sign-In)
 window.App = {
   currentView: "data-umum",
 
   async init() {
     this.bindGlobalEvents();
     await window.DataStore.init();
+
+    // Pantau status login Google secara otomatis
+    if (window.FirebaseDB.auth) {
+      window.FirebaseDB.auth.onAuthStateChanged((user) => {
+        if (user && window.AdminAuth.isAdminEmail(user.email)) {
+          window.AdminAuth.setUser(user);
+        } else {
+          window.AdminAuth.setUser(null);
+        }
+        this.syncAuthUI();
+        this.navigate(this.currentView, false);
+      });
+    }
+
     this.syncHeaderBrand();
     this.syncYearSelect();
     this.syncAuthUI();
@@ -23,36 +37,40 @@ window.App = {
       if (target) window.UI.closeModal(target.dataset.closeModal);
     });
 
-    // Login / Logout Admin
-    document.getElementById("btnAuthToggle").addEventListener("click", () => {
+    // Buka Modal Login / Logout Admin
+    document.getElementById("btnAuthToggle").addEventListener("click", async () => {
       if (window.AdminAuth.isLoggedIn()) {
-        window.AdminAuth.logout();
+        await window.AdminAuth.logout();
         this.syncAuthUI();
         this.navigate(this.currentView, false);
         window.UI.toast("Anda telah keluar dari mode admin.", "info");
       } else {
         document.getElementById("loginError").classList.add("hidden");
-        document.getElementById("loginForm").reset();
         window.UI.openModal("authModal");
       }
     });
 
-    document.getElementById("loginForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const user = document.getElementById("loginUsername").value;
-      const pass = document.getElementById("loginPassword").value;
-      const ok = window.AdminAuth.login(user, pass);
-      if (!ok) {
+    // Tombol Login dengan Google (Gmail)
+    const googleBtn = document.getElementById("btnGoogleLogin");
+    if (googleBtn) {
+      googleBtn.addEventListener("click", async () => {
         const err = document.getElementById("loginError");
-        err.textContent = "Nama pengguna atau kata sandi tidak sesuai.";
-        err.classList.remove("hidden");
-        return;
-      }
-      window.UI.closeModal("authModal");
-      this.syncAuthUI();
-      this.navigate(this.currentView, false);
-      window.UI.toast("Berhasil masuk sebagai admin.", "success");
-    });
+        err.classList.add("hidden");
+        googleBtn.disabled = true;
+        try {
+          await window.AdminAuth.loginWithGoogle();
+          window.UI.closeModal("authModal");
+          this.syncAuthUI();
+          this.navigate(this.currentView, false);
+          window.UI.toast("Berhasil masuk sebagai admin.", "success");
+        } catch (error) {
+          err.textContent = (error && error.message) ? error.message : "Gagal masuk dengan Google.";
+          err.classList.remove("hidden");
+        } finally {
+          googleBtn.disabled = false;
+        }
+      });
+    }
 
     // Pilih Tahun & Tambah Tahun (tidak dapat dihapus)
     document.getElementById("yearSelect").addEventListener("change", (e) => {

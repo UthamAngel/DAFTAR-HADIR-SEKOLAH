@@ -1,8 +1,4 @@
-// Konfigurasi Firebase Firestore
-// 1. Buka https://console.firebase.google.com/ -> Buat Project -> Aktifkan Cloud Firestore
-// 2. Buka Project Settings -> Web App -> salin konfigurasi firebaseConfig di bawah ini.
-// Selama apiKey masih kosong, aplikasi otomatis memakai penyimpanan lokal (localStorage)
-// sehingga tetap langsung bisa digunakan.
+// Konfigurasi Firebase Firestore & Authentication (Google / Gmail)
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyC4zs450xIuea-utvFEkijEZ-2InBAIOA4",
   authDomain: "daftar-hadir-sekolah-bd81b.firebaseapp.com",
@@ -16,6 +12,7 @@ window.FIREBASE_CONFIG = {
 window.FirebaseDB = {
   enabled: false,
   db: null,
+  auth: null,
   docRef: null,
 
   init() {
@@ -31,6 +28,7 @@ window.FirebaseDB = {
         firebase.initializeApp(cfg);
       }
       this.db = firebase.firestore();
+      this.auth = typeof firebase.auth === "function" ? firebase.auth() : null;
       this.docRef = this.db.collection("sekolah_daftar_hadir").doc("master_data");
       this.enabled = true;
       this.updateBadge(true);
@@ -74,12 +72,10 @@ window.FirebaseDB = {
       return true;
     } catch (err) {
       console.warn("Gagal menyimpan ke Firebase:", err);
+      if (window.UI && typeof window.UI.toast === "function") {
+        window.UI.toast("Gagal simpan ke Firebase (cek login Gmail & Rules Firestore).", "error");
+      }
       return false;
     }
   }
 };
-```[cite: 1]
-
-### Catatan penting
-* File ini menggunakan gaya global `firebase.*` (bukan sintaks `import ...` modul ES), jadi nilai konfigurasi dimasukkan ke `window.FIREBASE_CONFIG` agar `window.FirebaseDB.init()` tetap berjalan tanpa error sintaks saat dimuat sebagai skrip biasa[cite: 1].
-* Pastikan SDK Firebase (`firebase-app-compat.js` dan `firebase-firestore-compat.js`) sudah dimuat di file HTML sebelum `firebase-config.js`, serta aturan keamanan (Security Rules) di Cloud Firestore mengizinkan akses baca/tulis sesuai kebutuhan aplikasi.
