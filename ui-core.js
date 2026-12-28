@@ -1,4 +1,4 @@
-// Utilitas UI: Escape HTML, Toast, Modal, Skeleton, Akses Edit, dan Cetak PDF A4 Landscape
+// Utilitas UI: Escape HTML, Toast, Modal, Skeleton, Akses Edit, dan Cetak PDF (Landscape / Portrait)
 window.UI = {
   esc(str) {
     return String(str == null ? "" : str)
@@ -77,9 +77,20 @@ window.UI = {
     return `${d.getDate()} ${window.MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   },
 
-  // Cetak PDF A4 Landscape dengan Cover resmi, garis tebal, judul tengah, subjudul kiri,
-  // dan tanda tangan Kepala Sekolah otomatis di kanan bawah (Desa, Tanggal, Nama+Gelar, NIP)
-  printPDF({ title, subtitle, tableHtml }) {
+  applyPageOrientation(orientation = "landscape") {
+    let stEl = document.getElementById("dynamicPageStyle");
+    if (!stEl) {
+      stEl = document.createElement("style");
+      stEl.id = "dynamicPageStyle";
+      document.head.appendChild(stEl);
+    }
+    const mode = orientation === "portrait" ? "portrait" : "landscape";
+    stEl.textContent = `@media print { @page { size: A4 ${mode}; margin: 12mm; } }`;
+  },
+
+  executePrint({ title, subtitle, tableHtml, orientation }) {
+    this.applyPageOrientation(orientation);
+
     const umum = window.DataStore.state.dataUmum || {};
     const yd = window.DataStore.getYearData();
     const ks = (yd.kepalaSekolah && yd.kepalaSekolah[0]) || { nama: "................................", nip: "................................" };
@@ -106,6 +117,40 @@ window.UI = {
       <div>NIP. ${this.esc(ks.nip || "-")}</div>
     `;
 
-    window.print();
+    setTimeout(() => window.print(), 80);
+  },
+
+  // Menampilkan pilihan orientasi cetak A4: Landscape atau Portrait
+  printPDF(opts) {
+    this.openFormModal(
+      "Pilih Orientasi Cetak PDF (A4)",
+      `
+        <p class="modal-desc">Pilih posisi kertas sebelum mencetak dokumen <strong>${this.esc(opts.title || "Laporan")}</strong>:</p>
+        <div class="orientation-grid">
+          <button type="button" class="orient-card" data-orient="landscape">
+            <span class="orient-icon orient-land"><i class="fa-regular fa-file-lines"></i></span>
+            <strong>Landscape</strong>
+            <small>A4 Mendatar</small>
+          </button>
+          <button type="button" class="orient-card" data-orient="portrait">
+            <span class="orient-icon orient-port"><i class="fa-regular fa-file-lines"></i></span>
+            <strong>Portrait</strong>
+            <small>A4 Tegak</small>
+          </button>
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;margin-top:16px;">
+          <button type="button" class="btn-secondary" data-close-modal="genericModal">Batal</button>
+        </div>
+      `,
+      (body) => {
+        body.querySelectorAll("[data-orient]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const orient = btn.dataset.orient;
+            this.closeModal("genericModal");
+            this.executePrint(Object.assign({}, opts, { orientation: orient }));
+          });
+        });
+      }
+    );
   }
 };

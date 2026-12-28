@@ -1,9 +1,50 @@
-// Kategori: Data Umum (Identitas Sekolah)
+// Kategori: Data Umum (Identitas Sekolah) + Grafik Rekap Absen di sampingnya
 window.Views = window.Views || {};
+
+window.Views.dataUmumState = {
+  chartTab: "guru", // guru | siswa
+  monthIdx: new Date().getMonth()
+};
+
+function computeSummaryTotals(yd, chartTab, monthIdx) {
+  const totals = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+  if (!window.RekapHelper) return totals;
+
+  if (chartTab === "guru") {
+    const rows = window.RekapHelper.computeGuruRows(yd, "bulanan", monthIdx, 1);
+    rows.forEach((r) => {
+      totals.H += r.H;
+      totals.A += r.A;
+      totals.I += r.I;
+      totals.S += r.S;
+      totals.L += r.L;
+    });
+  } else {
+    window.CLASSES.forEach((cls) => {
+      const rows = window.RekapHelper.computeSiswaRows(yd, cls, "bulanan", monthIdx, 1);
+      rows.forEach((r) => {
+        totals.H += r.H;
+        totals.A += r.A;
+        totals.I += r.I;
+        totals.S += r.S;
+        totals.L += r.L;
+      });
+    });
+  }
+  return totals;
+}
 
 window.Views.dataUmum = function (container) {
   const u = window.DataStore.state.dataUmum;
+  const st = window.Views.dataUmumState;
+  const year = window.DataStore.getActiveYear();
+  const yd = window.DataStore.getYearData(year);
   const editable = window.UI.canEdit();
+
+  // Sinkronkan bulan dari header global jika ada
+  if (window.Views.absensiState) {
+    st.monthIdx = Number(window.Views.absensiState.monthIdx);
+  }
 
   const fields = [
     ["namaSekolah", "Nama Sekolah"],
@@ -17,36 +58,91 @@ window.Views.dataUmum = function (container) {
     ["statusSekolah", "Status Sekolah"]
   ];
 
+  const totals = computeSummaryTotals(yd, st.chartTab, st.monthIdx);
+  const grandTotal = totals.H + totals.A + totals.I + totals.S + totals.L;
+  const maxVal = Math.max(1, totals.H, totals.A, totals.I, totals.S, totals.L);
+
+  const chartItems = [
+    { key: "H", label: "Hadir", val: totals.H, color: "var(--st-h)" },
+    { key: "A", label: "Alpa", val: totals.A, color: "var(--st-a)" },
+    { key: "I", label: "Izin", val: totals.I, color: "var(--st-i)" },
+    { key: "S", label: "Sakit", val: totals.S, color: "var(--st-s)" },
+    { key: "L", label: "Libur", val: totals.L, color: "var(--st-l)" }
+  ];
+
   container.innerHTML = `
-    <div class="panel">
-      <div class="panel-head">
-        <div>
-          <h2 class="panel-title"><i class="fa-solid fa-building-columns"></i> Data Umum Sekolah</h2>
-          <p class="panel-sub">Identitas sekolah digunakan otomatis pada kop surat, tanggal cetak PDF, dan laporan Excel.</p>
+    <div class="umum-layout">
+      <div class="panel" style="margin-bottom:0;">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title"><i class="fa-solid fa-building-columns"></i> Data Umum Sekolah</h2>
+            <p class="panel-sub">Identitas sekolah digunakan otomatis pada kop surat, tanggal cetak PDF, dan laporan Excel.</p>
+          </div>
+          <div class="form-actions" style="margin:0;">
+            <button class="btn-primary btn-sm" id="btnEditUmum" ${editable ? "" : "disabled"}>
+              <i class="fa-solid fa-pen-to-square"></i> Edit
+            </button>
+            <button class="btn-danger btn-sm" id="btnClearUmum" ${editable ? "" : "disabled"}>
+              <i class="fa-solid fa-trash"></i> Hapus
+            </button>
+          </div>
         </div>
-        <div class="form-actions" style="margin:0;">
-          <button class="btn-primary" id="btnEditUmum" ${editable ? "" : "disabled"}>
-            <i class="fa-solid fa-pen-to-square"></i> Edit Identitas
-          </button>
-          <button class="btn-danger" id="btnClearUmum" ${editable ? "" : "disabled"}>
-            <i class="fa-solid fa-trash"></i> Hapus
-          </button>
+
+        <div class="info-grid">
+          ${fields
+            .map(
+              ([k, label]) => `
+            <div class="info-item">
+              <div class="info-label">${label}</div>
+              <div class="info-value">${window.UI.esc(u[k] || "-")}</div>
+            </div>`
+            )
+            .join("")}
         </div>
       </div>
 
-      <div class="info-grid">
-        ${fields
-          .map(
-            ([k, label]) => `
-          <div class="info-item">
-            <div class="info-label">${label}</div>
-            <div class="info-value">${window.UI.esc(u[k] || "-")}</div>
-          </div>`
-          )
-          .join("")}
+      <div class="panel chart-card" style="margin-bottom:0;">
+        <div class="panel-head" style="margin-bottom:12px;">
+          <div>
+            <h2 class="panel-title" style="font-size:1.08rem;"><i class="fa-solid fa-chart-simple"></i> Grafik Rekap Absen</h2>
+            <p class="panel-sub">${window.MONTHS[st.monthIdx]} ${year} &bull; Total tercatat: <strong>${grandTotal}</strong></p>
+          </div>
+        </div>
+
+        <div class="toggle-group" id="umumChartToggle" style="margin-bottom:16px;">
+          <button type="button" class="toggle-btn ${st.chartTab === "guru" ? "active" : ""}" data-tab="guru">Guru & Tendik</button>
+          <button type="button" class="toggle-btn ${st.chartTab === "siswa" ? "active" : ""}" data-tab="siswa">Siswa</button>
+        </div>
+
+        <div class="chart-bars">
+          ${chartItems
+            .map((it) => {
+              const pct = grandTotal ? Math.round((it.val / grandTotal) * 100) : 0;
+              const widthPct = it.val ? Math.max(6, Math.round((it.val / maxVal) * 100)) : 0;
+              return `
+                <div class="chart-row">
+                  <div class="chart-row-head">
+                    <span class="chart-label"><span class="chart-dot" style="background:${it.color};"></span>${it.label}</span>
+                    <span class="chart-val">${it.val} <small>(${pct}%)</small></span>
+                  </div>
+                  <div class="chart-track">
+                    <div class="chart-fill" style="width:${widthPct}%;background:${it.color};"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
       </div>
     </div>
   `;
+
+  container.querySelectorAll("#umumChartToggle .toggle-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      st.chartTab = b.dataset.tab;
+      window.Views.dataUmum(container);
+    });
+  });
 
   document.getElementById("btnEditUmum")?.addEventListener("click", () => {
     if (!window.UI.requireEdit()) return;

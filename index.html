@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <!-- SheetJS untuk Unduh Excel -->
+  <!-- SheetJS untuk Unduh & Import Excel -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- Firebase SDK (Compat v10: App, Auth, Firestore) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
@@ -39,6 +39,8 @@
       <div class="brand-right">
         <div class="year-control">
           <i class="fa-regular fa-calendar-days"></i>
+          <select id="globalMonthSelect" aria-label="Pilih Bulan"></select>
+          <span class="year-sep">/</span>
           <select id="yearSelect" aria-label="Pilih Tahun"></select>
           <button id="btnAddYear" class="btn-icon-mini admin-only" title="Tambah Tahun Berikutnya">
             <i class="fa-solid fa-plus"></i>
@@ -104,7 +106,7 @@
     <section id="viewContainer" class="view-container"></section>
   </main>
 
-  <!-- Area Khusus Cetak PDF A4 Landscape -->
+  <!-- Area Khusus Cetak PDF A4 (Landscape / Portrait) -->
   <section id="printArea" class="print-area">
     <div class="print-cover" id="printCover">
       <div class="cover-line-1">PEMERINTAH KABUPATEN BURU SELATAN</div>
@@ -134,7 +136,7 @@
     </div>
   </div>
 
-  <!-- Modal Tambah/Edit Dinamis -->
+  <!-- Modal Tambah/Edit/Pilihan Cetak Dinamis -->
   <div id="genericModal" class="modal hidden no-print" role="dialog" aria-modal="true">
     <div class="modal-backdrop" data-close-modal="genericModal"></div>
     <div class="modal-card modal-lg">

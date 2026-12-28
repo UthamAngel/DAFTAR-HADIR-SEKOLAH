@@ -1,6 +1,4 @@
-// Kategori: Naik dan Lulus
-// - Naik / Tidak Naik khusus kelas VII.A, VII.B, VIII.A, VIII.B
-// - Lulus / Tidak Lulus khusus kelas IX.A, IX.B (menyimpan ke daftar siswa lulus)
+// Kategori: Naik dan Lulus (dengan tombol Cetak PDF Landscape/Portrait di semua sub-tab)
 window.Views = window.Views || {};
 
 window.Views.naikState = {
@@ -20,6 +18,9 @@ window.Views.naikLulus = function (container) {
           <h2 class="panel-title"><i class="fa-solid fa-graduation-cap"></i> Naik dan Lulus Tahun ${year}</h2>
           <p class="panel-sub">Proses kenaikan kelas (VII.A&ndash;VIII.B) dan kelulusan (IX.A&ndash;IX.B) berlaku mulai Juli tahun berjalan.</p>
         </div>
+        <button class="btn-primary btn-sm" id="btnPrintNaikLulus">
+          <i class="fa-solid fa-file-pdf"></i> Cetak PDF
+        </button>
       </div>
 
       <div class="sub-tabs" id="naikSubTabs">
@@ -46,11 +47,26 @@ window.Views.naikLulus = function (container) {
   );
 
   const target = document.getElementById("naikContent");
+  let printTitle = "DAFTAR KENAIKAN KELAS";
+  let printTableHtml = "";
 
   if (st.subTab === "naik") {
     const eligible = window.DataStore.sortSiswa(
       (yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus" && window.NEXT_CLASS_MAP[s.kelas])
     );
+    printTitle = `DAFTAR KENAIKAN KELAS TAHUN ${year}`;
+    printTableHtml = `
+      <table>
+        <thead><tr><th class="text-center">No</th><th>Nama Siswa</th><th>NIS</th><th class="text-center">Kelas Saat Ini</th><th class="text-center">Tujuan Jika Naik</th><th class="text-center">Status</th></tr></thead>
+        <tbody>
+          ${
+            eligible.length
+              ? eligible.map((s, i) => `<tr><td class="text-center">${i + 1}</td><td>${window.UI.esc(s.nama)}</td><td>${window.UI.esc(s.nis || "-")}</td><td class="text-center">${s.kelas}</td><td class="text-center">${window.NEXT_CLASS_MAP[s.kelas]}</td><td class="text-center">${window.UI.esc(s.statusAkhir || "Aktif")}</td></tr>`).join("")
+              : `<tr><td colspan="6" class="text-center">Belum ada data siswa.</td></tr>`
+          }
+        </tbody>
+      </table>`;
+
     target.innerHTML = `
       <div class="table-wrap">
         <table class="data-table">
@@ -123,6 +139,19 @@ window.Views.naikLulus = function (container) {
     const eligible = window.DataStore.sortSiswa(
       (yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus" && (s.kelas === "IX.A" || s.kelas === "IX.B"))
     );
+    printTitle = `DAFTAR KELULUSAN SISWA KELAS IX TAHUN ${year}`;
+    printTableHtml = `
+      <table>
+        <thead><tr><th class="text-center">No</th><th>Nama Siswa</th><th>NIS</th><th class="text-center">Kelas</th><th class="text-center">Status</th></tr></thead>
+        <tbody>
+          ${
+            eligible.length
+              ? eligible.map((s, i) => `<tr><td class="text-center">${i + 1}</td><td>${window.UI.esc(s.nama)}</td><td>${window.UI.esc(s.nis || "-")}</td><td class="text-center">${s.kelas}</td><td class="text-center">${window.UI.esc(s.statusAkhir || "Aktif")}</td></tr>`).join("")
+              : `<tr><td colspan="5" class="text-center">Belum ada data siswa kelas IX.</td></tr>`
+          }
+        </tbody>
+      </table>`;
+
     target.innerHTML = `
       <div class="table-wrap">
         <table class="data-table">
@@ -197,14 +226,21 @@ window.Views.naikLulus = function (container) {
 
   if (st.subTab === "arsip") {
     const list = window.DataStore.state.lulusList || [];
+    printTitle = "DAFTAR SISWA LULUS";
+    printTableHtml = `
+      <table>
+        <thead><tr><th class="text-center">No</th><th>Nama Siswa</th><th>NIS</th><th class="text-center">Kelas Asal</th><th class="text-center">Tahun Lulus</th><th class="text-center">Status</th></tr></thead>
+        <tbody>
+          ${
+            list.length
+              ? list.map((x, i) => `<tr><td class="text-center">${i + 1}</td><td>${window.UI.esc(x.nama)}</td><td>${window.UI.esc(x.nis)}</td><td class="text-center">${window.UI.esc(x.kelasAsal)}</td><td class="text-center">${x.tahunLulus}</td><td class="text-center">${x.status}</td></tr>`).join("")
+              : `<tr><td colspan="6" class="text-center">Belum ada daftar siswa lulus.</td></tr>`
+          }
+        </tbody>
+      </table>`;
+
     target.innerHTML = `
-      <div class="panel-head">
-        <strong>Daftar Siswa Lulus</strong>
-        <button class="btn-primary btn-sm" id="btnPrintLulus">
-          <i class="fa-solid fa-file-pdf"></i> Cetak PDF
-        </button>
-      </div>
-      <div class="table-wrap" id="lulusTableWrap">
+      <div class="table-wrap">
         <table class="data-table">
           <thead><tr><th class="text-center">No</th><th>Nama Siswa</th><th>NIS</th><th class="text-center">Kelas Asal</th><th class="text-center">Tahun Lulus</th><th class="text-center">Status</th></tr></thead>
           <tbody>
@@ -225,12 +261,13 @@ window.Views.naikLulus = function (container) {
         </table>
       </div>
     `;
-    target.querySelector("#btnPrintLulus")?.addEventListener("click", () => {
-      window.UI.printPDF({
-        title: "DAFTAR SISWA LULUS",
-        subtitle: `Dicetak pada : ${window.UI.getTodayIndonesian()}`,
-        tableHtml: document.getElementById("lulusTableWrap").innerHTML
-      });
-    });
   }
+
+  container.querySelector("#btnPrintNaikLulus")?.addEventListener("click", () => {
+    window.UI.printPDF({
+      title: printTitle,
+      subtitle: `Tahun : ${year} | Dicetak pada : ${window.UI.getTodayIndonesian()}`,
+      tableHtml: printTableHtml
+    });
+  });
 };

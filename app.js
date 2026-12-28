@@ -1,4 +1,4 @@
-// Bootstrap Aplikasi Utama (dengan Firebase Google Sign-In)
+// Bootstrap Aplikasi Utama (dengan Firebase Google Sign-In & Pilihan Bulan + Tahun Global)
 window.App = {
   currentView: "data-umum",
 
@@ -20,6 +20,7 @@ window.App = {
     }
 
     this.syncHeaderBrand();
+    this.syncMonthSelect();
     this.syncYearSelect();
     this.syncAuthUI();
     this.navigate("data-umum");
@@ -72,6 +73,18 @@ window.App = {
       });
     }
 
+    // Pilih Bulan Global (disamping tahun)
+    const monthSel = document.getElementById("globalMonthSelect");
+    if (monthSel) {
+      monthSel.addEventListener("change", (e) => {
+        const m = Number(e.target.value);
+        if (window.Views.absensiState) window.Views.absensiState.monthIdx = m;
+        if (window.Views.rekapState) window.Views.rekapState.monthIdx = m;
+        if (window.Views.dataUmumState) window.Views.dataUmumState.monthIdx = m;
+        this.navigate(this.currentView, false);
+      });
+    }
+
     // Pilih Tahun & Tambah Tahun (tidak dapat dihapus)
     document.getElementById("yearSelect").addEventListener("change", (e) => {
       window.DataStore.setActiveYear(Number(e.target.value));
@@ -96,6 +109,15 @@ window.App = {
   syncHeaderBrand() {
     const nama = window.DataStore.state.dataUmum.namaSekolah;
     document.getElementById("headerSchoolName").textContent = nama || "Sistem Daftar Hadir Sekolah";
+  },
+
+  syncMonthSelect() {
+    const sel = document.getElementById("globalMonthSelect");
+    if (!sel) return;
+    const activeMonth = window.Views.absensiState ? Number(window.Views.absensiState.monthIdx) : new Date().getMonth();
+    sel.innerHTML = window.MONTHS
+      .map((m, i) => `<option value="${i}" ${i === activeMonth ? "selected" : ""}>${m}</option>`)
+      .join("");
   },
 
   syncYearSelect() {
@@ -134,6 +156,7 @@ window.App = {
       b.classList.toggle("active", b.dataset.view === viewName);
     });
     if (withSkeleton) window.UI.showSkeleton(160);
+    this.syncMonthSelect();
 
     const container = document.getElementById("viewContainer");
     const map = {
