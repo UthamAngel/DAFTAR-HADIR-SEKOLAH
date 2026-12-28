@@ -1,10 +1,338 @@
 // Kategori: Identitas (Kepala Sekolah, Guru, Tenaga Kependidikan, Siswa)
+// Dilengkapi fitur Tambah Massal & Import Excel otomatis
 window.Views = window.Views || {};
 
 window.Views.identitasState = {
   subTab: "kepala",
   siswaFilter: "SEMUA"
 };
+
+// ===== Helper Normalisasi untuk Tambah Massal & Import Excel =====
+function normKey(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function pickField(row, aliases) {
+  const map = {};
+  Object.keys(row || {}).forEach((k) => {
+    map[normKey(k)] = row[k];
+  });
+  for (const a of aliases) {
+    const val = map[normKey(a)];
+    if (val !== undefined && val !== null && String(val).trim() !== "") {
+      return String(val).trim();
+    }
+  }
+  return "";
+}
+
+function normalizeKelas(raw, fallback = "VII.A") {
+  const t = String(raw || "").toUpperCase().replace(/\s+/g, "").replace(/-/g, ".").replace(/,/g, ".");
+  if (!t) return fallback;
+  const direct = window.CLASSES.find((c) => c === t);
+  if (direct) return direct;
+  const m = t.match(/^(7|8|9|VII|VIII|IX)\.?([AB])$/);
+  if (m) {
+    const gMap = { "7": "VII", "8": "VIII", "9": "IX", VII: "VII", VIII: "VIII", IX: "IX" };
+    return `${gMap[m[1]]}.${m[2]}`;
+  }
+  return fallback;
+}
+
+function normalizeJabatanGuru(raw) {
+  const t = String(raw || "").toLowerCase();
+  if (t.includes("kepala") || t.includes("kepsek")) return "Kepala Sekolah";
+  return "Guru Mapel";
+}
+
+function normalizeStatusPegawai(raw) {
+  const t = String(raw || "").toLowerCase();
+  if (t.includes("pppk") || t.includes("p3k")) return "PPPK";
+  if (t.includes("pns") || t.includes("asn")) return "PNS";
+  return "Honor Sekolah";
+}
+
+function normalizeSertifikasi(raw) {
+  const t = String(raw || "").toLowerCase();
+  if (t.includes("sudah") || t === "ya" || t === "y" || t === "1" || t === "true") return "Sudah";
+  return "Belum";
+}
+
+function normalizeJabatanTendik(raw) {
+  const t = String(raw || "").toLowerCase();
+  if (t.includes("penjaga") || t.includes("kebersihan")) return "Penjaga Sekolah";
+  if (t.includes("perpus") || t.includes("pustaka")) return "Petugas Perpustakaan";
+  return "Petugas TU";
+}
+
+function splitMassLine(line) {
+  if (line.includes("\t")) return line.split("\t").map((x) => x.trim());
+  if (line.includes(";")) return line.split(";").map((x) => x.trim());
+  return line.split(",").map((x) => x.trim());
+}
+
+function downloadTemplateExcel(type) {
+  if (typeof XLSX === "undefined") {
+    window.UI.toast("Library Excel belum termuat. Periksa koneksi internet Anda.", "error");
+    return;
+  }
+  let rows = [];
+  let fileName = "Template_Import.xlsx";
+  if (type === "guru") {
+    fileName = "Template_Import_Guru.xlsx";
+    rows = [
+      { "Nama Lengkap": "Contoh Nama Guru, S.Pd", NIP: "198501012010011001", Jabatan: "Guru Mapel", Status: "PNS", Sertifikasi: "Sudah" },
+      { "Nama Lengkap": "Contoh Guru Honor", NIP: "", Jabatan: "Guru Mapel", Status: "Honor Sekolah", Sertifikasi: "Belum" }
+    ];
+  } else if (type === "tendik") {
+    fileName = "Template_Import_Tendik.xlsx";
+    rows = [
+      { "Nama Lengkap": "Contoh Petugas TU", NIP: "", Jabatan: "Petugas TU", Status: "Honor Sekolah" },
+      { "Nama Lengkap": "Contoh Penjaga Sekolah", NIP: "", Jabatan: "Penjaga Sekolah", Status: "PPPK" }
+    ];
+  } else {
+    fileName = "Template_Import_Siswa.xlsx";
+    rows = [
+      { "Nama Lengkap": "Andi Saputra", NIS: "1001", Kelas: "VII.A" },
+      { "Nama Lengkap": "Budi Santoso", NIS: "1002", Kelas: "VII.B" }
+    ];
+  }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws["!pageSetup"] = { orientation: "landscape", paperSize: 9 };
+  ws["!cols"] = Object.keys(rows[0]).map((k) => ({ wch: Math.max(18, k.length + 6) }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Data");
+  XLSX.writeFile(wb, fileName);
+}
+
+function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
+  if (!window.UI.requireEdit()) return;
+  const meta = {
+    guru: {
+      title: "Tambah Massal Data Guru",
+      guide: "Tempel 1 guru per baris (pisahkan dengan koma, titik koma, atau Tab dari Excel).",
+      format: "Nama Lengkap, NIP, Jabatan (Guru Mapel/Kepala Sekolah), Status (PNS/PPPK/Honor Sekolah), Sertifikasi (Sudah/Belum)",
+      placeholder: "Budi Santoso, S.Pd, 198501012010011001, Guru Mapel, PNS, Sudah\nSiti Rahma, , Guru Mapel, Honor Sekolah, Belum"
+    },
+    tendik: {
+      title: "Tambah Massal Tenaga Kependidikan",
+      guide: "Tempel 1 tenaga kependidikan per baris (pisahkan dengan koma, titik koma, atau Tab dari Excel).",
+      format: "Nama Lengkap, NIP, Jabatan (Penjaga Sekolah/Petugas Perpustakaan/Petugas TU), Status (PNS/PPPK/Honor Sekolah)",
+      placeholder: "Hasan Ali, , Penjaga Sekolah, Honor Sekolah\nRina Wati, 199002022019032001, Petugas TU, PPPK"
+    },
+    siswa: {
+      title: "Tambah Massal Data Siswa",
+      guide: "Tempel 1 siswa per baris (pisahkan dengan koma, titik koma, atau Tab dari Excel).",
+      format: "Nama Lengkap, NIS, Kelas (VII.A, VII.B, VIII.A, VIII.B, IX.A, IX.B)",
+      placeholder: `Ahmad Fauzi, 2401, ${defaultKelas}\nDewi Lestari, 2402, ${defaultKelas}`
+    }
+  }[type];
+
+  window.UI.openFormModal(
+    meta.title,
+    `<form id="formMassAdd">
+      <p class="modal-desc" style="margin-bottom:8px;">${meta.guide}</p>
+      <div style="font-size:0.78rem;background:#f4f5ff;padding:8px 12px;border-radius:10px;margin-bottom:10px;color:#1f235a;">
+        <strong>Urutan Kolom:</strong> ${meta.format}
+      </div>
+      <div class="form-group">
+        <label>Daftar Data (1 baris = 1 orang)</label>
+        <textarea name="bulkText" rows="8" required placeholder="${meta.placeholder}"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary"><i class="fa-solid fa-layer-group"></i> Tambahkan Semua</button>
+        <button type="button" class="btn-secondary" data-close-modal="genericModal">Batal</button>
+      </div>
+    </form>`,
+    (body) => {
+      body.querySelector("#formMassAdd").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const raw = String(new FormData(e.target).get("bulkText") || "");
+        const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        let added = 0;
+
+        lines.forEach((line) => {
+          const cols = splitMassLine(line);
+          const nama = (cols[0] || "").trim();
+          if (!nama) return;
+
+          if (type === "guru") {
+            yd.guru.push({
+              id: window.DataStore.uid("gr"),
+              nama,
+              nip: (cols[1] || "").trim(),
+              jabatan: normalizeJabatanGuru(cols[2]),
+              status: normalizeStatusPegawai(cols[3]),
+              sertifikasi: normalizeSertifikasi(cols[4]),
+              mutasi: false,
+              masukBulan: 0
+            });
+          } else if (type === "tendik") {
+            yd.tendik.push({
+              id: window.DataStore.uid("td"),
+              nama,
+              nip: (cols[1] || "").trim(),
+              jabatan: normalizeJabatanTendik(cols[2]),
+              status: normalizeStatusPegawai(cols[3]),
+              mutasi: false,
+              masukBulan: 0
+            });
+          } else {
+            yd.siswa.push({
+              id: window.DataStore.uid("sw"),
+              nama,
+              nis: (cols[1] || "").trim(),
+              kelas: normalizeKelas(cols[2], defaultKelas),
+              mutasi: false,
+              masukBulan: 0,
+              statusAkhir: ""
+            });
+          }
+          added += 1;
+        });
+
+        if (!added) {
+          window.UI.toast("Tidak ada baris valid yang dapat ditambahkan.", "error");
+          return;
+        }
+
+        window.DataStore.save();
+        window.UI.closeModal("genericModal");
+        window.UI.toast(`${added} data berhasil ditambahkan secara massal.`, "success");
+        window.Views.identitas(rootContainer);
+      });
+    }
+  );
+}
+
+function openImportExcelModal(type, yd, rootContainer, defaultKelas = "VII.A") {
+  if (!window.UI.requireEdit()) return;
+  const labelMap = { guru: "Guru", tendik: "Tenaga Kependidikan", siswa: "Siswa" };
+  const label = labelMap[type];
+
+  window.UI.openFormModal(
+    `Import Excel Data ${label}`,
+    `<div id="importWrap">
+      <p class="modal-desc">Pilih file Excel (<strong>.xlsx / .xls / .csv</strong>). Nama kolom seperti <em>Nama / Nama Lengkap, NIP, NIS, Kelas, Jabatan, Status, Sertifikasi</em> akan disesuaikan otomatis.</p>
+      <div class="form-actions" style="margin-bottom:12px;">
+        <button type="button" class="btn-secondary btn-sm" id="btnDlTemplate">
+          <i class="fa-solid fa-file-arrow-down"></i> Unduh Contoh Format Excel
+        </button>
+      </div>
+      <div class="form-group">
+        <label>Pilih File Excel</label>
+        <input type="file" id="importFileInput" accept=".xlsx,.xls,.csv" />
+      </div>
+      <div id="importPreview" style="margin:10px 0;font-size:0.84rem;color:var(--muted);"></div>
+      <div class="form-actions">
+        <button type="button" class="btn-primary" id="btnConfirmImport" disabled>
+          <i class="fa-solid fa-file-import"></i> Import ke Website
+        </button>
+        <button type="button" class="btn-secondary" data-close-modal="genericModal">Batal</button>
+      </div>
+    </div>`,
+    (body) => {
+      let parsedItems = [];
+      const fileInput = body.querySelector("#importFileInput");
+      const preview = body.querySelector("#importPreview");
+      const btnConfirm = body.querySelector("#btnConfirmImport");
+
+      body.querySelector("#btnDlTemplate").addEventListener("click", () => downloadTemplateExcel(type));
+
+      fileInput.addEventListener("change", (e) => {
+        parsedItems = [];
+        btnConfirm.disabled = true;
+        const file = e.target.files && e.target.files[0];
+        if (!file) {
+          preview.innerHTML = "";
+          return;
+        }
+        if (typeof XLSX === "undefined") {
+          window.UI.toast("Library Excel belum termuat. Periksa koneksi internet Anda.", "error");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array" });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+            jsonRows.forEach((row) => {
+              const nama = pickField(row, [
+                "Nama Lengkap", "Nama", "Nama Guru", "Nama Siswa", "Nama Tendik",
+                "Nama Pegawai", "Nama Lengkap dengan Gelar", "NAMA LENGKAP", "NAMA"
+              ]);
+              if (!nama) return;
+
+              if (type === "guru") {
+                parsedItems.push({
+                  id: window.DataStore.uid("gr"),
+                  nama,
+                  nip: pickField(row, ["NIP", "NIP/NUPTK", "NUPTK"]),
+                  jabatan: normalizeJabatanGuru(pickField(row, ["Jabatan", "Tugas", "Posisi"])),
+                  status: normalizeStatusPegawai(pickField(row, ["Status", "Status Kepegawaian", "Kepegawaian", "Golongan"])),
+                  sertifikasi: normalizeSertifikasi(pickField(row, ["Sertifikasi", "Sertifikat", "PPG"])),
+                  mutasi: false,
+                  masukBulan: 0
+                });
+              } else if (type === "tendik") {
+                parsedItems.push({
+                  id: window.DataStore.uid("td"),
+                  nama,
+                  nip: pickField(row, ["NIP", "NUPTK"]),
+                  jabatan: normalizeJabatanTendik(pickField(row, ["Jabatan", "Tugas", "Posisi"])),
+                  status: normalizeStatusPegawai(pickField(row, ["Status", "Status Kepegawaian", "Kepegawaian"])),
+                  mutasi: false,
+                  masukBulan: 0
+                });
+              } else {
+                parsedItems.push({
+                  id: window.DataStore.uid("sw"),
+                  nama,
+                  nis: pickField(row, ["NIS", "NISN", "Nomor Induk", "No Induk"]),
+                  kelas: normalizeKelas(pickField(row, ["Kelas", "Rombel", "Kelas Saat Ini"]), defaultKelas),
+                  mutasi: false,
+                  masukBulan: 0,
+                  statusAkhir: ""
+                });
+              }
+            });
+
+            if (!parsedItems.length) {
+              preview.innerHTML = `<div class="form-error">Tidak ditemukan baris valid. Pastikan ada kolom <strong>Nama</strong> / <strong>Nama Lengkap</strong>.</div>`;
+              return;
+            }
+
+            const sample = parsedItems.slice(0, 3).map((x) => window.UI.esc(x.nama)).join(", ");
+            preview.innerHTML = `
+              <div style="background:#dcfce7;color:#166534;padding:10px 12px;border-radius:10px;font-weight:700;">
+                Ditemukan ${parsedItems.length} data ${label} siap diimport.<br>
+                <span style="font-weight:500;font-size:0.8rem;">Contoh: ${sample}${parsedItems.length > 3 ? ", ..." : ""}</span>
+              </div>`;
+            btnConfirm.disabled = false;
+          } catch (err) {
+            preview.innerHTML = `<div class="form-error">Gagal membaca file Excel: ${window.UI.esc(err.message)}</div>`;
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      btnConfirm.addEventListener("click", () => {
+        if (!parsedItems.length) return;
+        if (type === "guru") yd.guru.push(...parsedItems);
+        else if (type === "tendik") yd.tendik.push(...parsedItems);
+        else yd.siswa.push(...parsedItems);
+
+        window.DataStore.save();
+        window.UI.closeModal("genericModal");
+        window.UI.toast(`${parsedItems.length} data ${label} berhasil diimport dari Excel.`, "success");
+        window.Views.identitas(rootContainer);
+      });
+    }
+  );
+}
 
 window.Views.identitas = function (container) {
   const st = window.Views.identitasState;
@@ -16,7 +344,7 @@ window.Views.identitas = function (container) {
       <div class="panel-head">
         <div>
           <h2 class="panel-title"><i class="fa-solid fa-id-card-clip"></i> Identitas Tahun ${window.DataStore.getActiveYear()}</h2>
-          <p class="panel-sub">Kelola identitas Kepala Sekolah, Guru, Tenaga Kependidikan, dan Siswa secara terpisah.</p>
+          <p class="panel-sub">Kelola identitas Kepala Sekolah, Guru, Tenaga Kependidikan, dan Siswa (mendukung tambah massal & import Excel).</p>
         </div>
       </div>
 
@@ -157,9 +485,17 @@ function renderGuru(target, yd, editable, rootContainer) {
         <strong>Identitas Guru</strong>
         <div class="panel-sub">Otomatis urut: Kepala Sekolah &rarr; Guru Mapel PNS &rarr; PPPK &rarr; Honor Sekolah.</div>
       </div>
-      <button class="btn-primary btn-sm" id="btnAddGuru" ${editable ? "" : "disabled"}>
-        <i class="fa-solid fa-plus"></i> Tambah Guru
-      </button>
+      <div class="form-actions" style="margin:0;">
+        <button class="btn-secondary btn-sm" id="btnImportGuru" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-file-excel"></i> Import Excel
+        </button>
+        <button class="btn-secondary btn-sm" id="btnMassGuru" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-layer-group"></i> Tambah Massal
+        </button>
+        <button class="btn-primary btn-sm" id="btnAddGuru" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-plus"></i> Tambah Guru
+        </button>
+      </div>
     </div>
     <div class="table-wrap">
       <table class="data-table">
@@ -201,6 +537,9 @@ function renderGuru(target, yd, editable, rootContainer) {
       </table>
     </div>
   `;
+
+  target.querySelector("#btnImportGuru")?.addEventListener("click", () => openImportExcelModal("guru", yd, rootContainer));
+  target.querySelector("#btnMassGuru")?.addEventListener("click", () => openMassAddModal("guru", yd, rootContainer));
 
   const openGuruForm = (item = null) => {
     if (!window.UI.requireEdit()) return;
@@ -320,9 +659,17 @@ function renderTendik(target, yd, editable, rootContainer) {
         <strong>Identitas Tenaga Kependidikan</strong>
         <div class="panel-sub">Otomatis urut: PNS &rarr; PPPK &rarr; Honor Sekolah.</div>
       </div>
-      <button class="btn-primary btn-sm" id="btnAddTendik" ${editable ? "" : "disabled"}>
-        <i class="fa-solid fa-plus"></i> Tambah Tenaga Kependidikan
-      </button>
+      <div class="form-actions" style="margin:0;">
+        <button class="btn-secondary btn-sm" id="btnImportTendik" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-file-excel"></i> Import Excel
+        </button>
+        <button class="btn-secondary btn-sm" id="btnMassTendik" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-layer-group"></i> Tambah Massal
+        </button>
+        <button class="btn-primary btn-sm" id="btnAddTendik" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-plus"></i> Tambah Tenaga Kependidikan
+        </button>
+      </div>
     </div>
     <div class="table-wrap">
       <table class="data-table">
@@ -362,6 +709,9 @@ function renderTendik(target, yd, editable, rootContainer) {
       </table>
     </div>
   `;
+
+  target.querySelector("#btnImportTendik")?.addEventListener("click", () => openImportExcelModal("tendik", yd, rootContainer));
+  target.querySelector("#btnMassTendik")?.addEventListener("click", () => openMassAddModal("tendik", yd, rootContainer));
 
   const openTendikForm = (item = null) => {
     if (!window.UI.requireEdit()) return;
@@ -468,6 +818,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
   const st = window.Views.identitasState;
   const activeAll = window.DataStore.sortSiswa((yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus"));
   const filtered = st.siswaFilter === "SEMUA" ? activeAll : activeAll.filter((s) => s.kelas === st.siswaFilter);
+  const defaultCls = st.siswaFilter === "SEMUA" ? "VII.A" : st.siswaFilter;
 
   target.innerHTML = `
     <div class="panel-head">
@@ -475,9 +826,17 @@ function renderSiswa(target, yd, editable, rootContainer) {
         <strong>Identitas Siswa</strong>
         <div class="panel-sub">Tersusun berdasarkan abjad per kelas (VII.A &ndash; IX.B).</div>
       </div>
-      <button class="btn-primary btn-sm" id="btnAddSiswa" ${editable ? "" : "disabled"}>
-        <i class="fa-solid fa-plus"></i> Tambah Siswa
-      </button>
+      <div class="form-actions" style="margin:0;">
+        <button class="btn-secondary btn-sm" id="btnImportSiswa" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-file-excel"></i> Import Excel
+        </button>
+        <button class="btn-secondary btn-sm" id="btnMassSiswa" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-layer-group"></i> Tambah Massal
+        </button>
+        <button class="btn-primary btn-sm" id="btnAddSiswa" ${editable ? "" : "disabled"}>
+          <i class="fa-solid fa-plus"></i> Tambah Siswa
+        </button>
+      </div>
     </div>
 
     <div class="toggle-group" style="margin-bottom:14px;" id="siswaFilterGroup">
@@ -522,6 +881,9 @@ function renderSiswa(target, yd, editable, rootContainer) {
     </div>
   `;
 
+  target.querySelector("#btnImportSiswa")?.addEventListener("click", () => openImportExcelModal("siswa", yd, rootContainer, defaultCls));
+  target.querySelector("#btnMassSiswa")?.addEventListener("click", () => openMassAddModal("siswa", yd, rootContainer, defaultCls));
+
   target.querySelectorAll("#siswaFilterGroup .toggle-btn").forEach((b) =>
     b.addEventListener("click", () => {
       st.siswaFilter = b.dataset.cls;
@@ -531,7 +893,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
 
   const openSiswaForm = (item = null) => {
     if (!window.UI.requireEdit()) return;
-    let kelas = item ? item.kelas : st.siswaFilter === "SEMUA" ? "VII.A" : st.siswaFilter;
+    let kelas = item ? item.kelas : defaultCls;
 
     window.UI.openFormModal(
       item ? "Edit Data Siswa" : "Tambah Data Siswa",
@@ -612,4 +974,4 @@ function renderSiswa(target, yd, editable, rootContainer) {
       window.Views.identitas(rootContainer);
     })
   );
-}
+};

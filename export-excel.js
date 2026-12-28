@@ -1,4 +1,5 @@
-// Kategori: Unduh Excel (A4 Landscape + Pengelolaan Sarana Prasarana & Buku Perpustakaan)
+// Kategori: Unduh Excel (A4 Landscape)
+// Kartu yang dipertahankan: Sarana dan Prasarana, Rekap Absen Guru & Tendik, Rekap Absen Siswa
 window.Views = window.Views || {};
 
 function downloadXlsx(filename, sheetName, rows) {
@@ -35,24 +36,6 @@ window.Views.excel = function (container) {
       <div class="export-grid">
         <div class="export-card">
           <div>
-            <div class="export-card-icon ic-identitas"><i class="fa-solid fa-chalkboard-user"></i></div>
-            <h3 style="margin:10px 0 4px;">Data Guru</h3>
-            <p class="panel-sub">Daftar identitas guru dan status sertifikasi.</p>
-          </div>
-          <button class="btn-primary btn-sm" id="expGuru"><i class="fa-solid fa-download"></i> Unduh Excel</button>
-        </div>
-
-        <div class="export-card">
-          <div>
-            <div class="export-card-icon ic-absensi"><i class="fa-solid fa-user-graduate"></i></div>
-            <h3 style="margin:10px 0 4px;">Data Siswa</h3>
-            <p class="panel-sub">Daftar seluruh siswa aktif kelas VII.A &ndash; IX.B.</p>
-          </div>
-          <button class="btn-primary btn-sm" id="expSiswa"><i class="fa-solid fa-download"></i> Unduh Excel</button>
-        </div>
-
-        <div class="export-card">
-          <div>
             <div class="export-card-icon ic-umum"><i class="fa-solid fa-boxes-stacked"></i></div>
             <h3 style="margin:10px 0 4px;">Sarana dan Prasarana</h3>
             <p class="panel-sub">${(yd.sarpras || []).length} item tercatat.</p>
@@ -60,18 +43,6 @@ window.Views.excel = function (container) {
           <div class="form-actions" style="margin:0;">
             <button class="btn-secondary btn-sm" id="manageSarpras" ${editable ? "" : "disabled"}><i class="fa-solid fa-plus"></i> Kelola</button>
             <button class="btn-primary btn-sm" id="expSarpras"><i class="fa-solid fa-download"></i> Unduh</button>
-          </div>
-        </div>
-
-        <div class="export-card">
-          <div>
-            <div class="export-card-icon ic-naik"><i class="fa-solid fa-book"></i></div>
-            <h3 style="margin:10px 0 4px;">Buku Perpustakaan</h3>
-            <p class="panel-sub">${(yd.perpustakaan || []).length} judul buku tercatat.</p>
-          </div>
-          <div class="form-actions" style="margin:0;">
-            <button class="btn-secondary btn-sm" id="manageBuku" ${editable ? "" : "disabled"}><i class="fa-solid fa-plus"></i> Kelola</button>
-            <button class="btn-primary btn-sm" id="expBuku"><i class="fa-solid fa-download"></i> Unduh</button>
           </div>
         </div>
 
@@ -96,29 +67,6 @@ window.Views.excel = function (container) {
     </div>
   `;
 
-  container.querySelector("#expGuru").addEventListener("click", () => {
-    const rows = window.DataStore.sortGuru(yd.guru || []).map((g, i) => ({
-      No: i + 1,
-      "Nama Lengkap": g.nama,
-      NIP: g.nip || "-",
-      Jabatan: g.jabatan || "Guru Mapel",
-      Status: g.status || "Honor Sekolah",
-      Sertifikasi: g.sertifikasi || "Belum",
-      Keterangan: g.mutasi ? "Mutasi Keluar" : "Aktif"
-    }));
-    downloadXlsx(`Data_Guru_${year}.xlsx`, "Data Guru", rows);
-  });
-
-  container.querySelector("#expSiswa").addEventListener("click", () => {
-    const rows = window.DataStore.sortSiswa((yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus")).map((s, i) => ({
-      No: i + 1,
-      "Nama Siswa": s.nama,
-      NIS: s.nis || "-",
-      Kelas: s.kelas
-    }));
-    downloadXlsx(`Data_Siswa_${year}.xlsx`, "Data Siswa", rows);
-  });
-
   container.querySelector("#expSarpras").addEventListener("click", () => {
     const rows = (yd.sarpras || []).map((x, i) => ({
       No: i + 1,
@@ -128,18 +76,6 @@ window.Views.excel = function (container) {
       Keterangan: x.keterangan || "-"
     }));
     downloadXlsx(`Sarana_Prasarana_${year}.xlsx`, "Sarpras", rows);
-  });
-
-  container.querySelector("#expBuku").addEventListener("click", () => {
-    const rows = (yd.perpustakaan || []).map((x, i) => ({
-      No: i + 1,
-      "Judul Buku": x.judul,
-      Pengarang: x.pengarang || "-",
-      "Tahun Terbit": x.tahunTerbit || "-",
-      Jumlah: x.jumlah,
-      Keterangan: x.keterangan || "-"
-    }));
-    downloadXlsx(`Buku_Perpustakaan_${year}.xlsx`, "Perpustakaan", rows);
   });
 
   container.querySelector("#expRekapGuru").addEventListener("click", () => {
@@ -210,47 +146,6 @@ window.Views.excel = function (container) {
           window.DataStore.save();
           window.UI.closeModal("genericModal");
           window.UI.toast("Data sarana prasarana ditambahkan.", "success");
-          window.Views.excel(container);
-        });
-      }
-    );
-  });
-
-  // Modal Tambah Buku Perpustakaan
-  container.querySelector("#manageBuku")?.addEventListener("click", () => {
-    if (!window.UI.requireEdit()) return;
-    window.UI.openFormModal(
-      "Tambah Buku Perpustakaan",
-      `<form id="formBuku">
-        <div class="form-group"><label>Judul Buku</label><input type="text" name="judul" required></div>
-        <div class="form-grid">
-          <div class="form-group"><label>Pengarang</label><input type="text" name="pengarang"></div>
-          <div class="form-group"><label>Tahun Terbit</label><input type="text" name="tahunTerbit"></div>
-        </div>
-        <div class="form-grid">
-          <div class="form-group"><label>Jumlah</label><input type="number" name="jumlah" min="0" value="1" required></div>
-          <div class="form-group"><label>Keterangan</label><input type="text" name="keterangan"></div>
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i> Tambah</button>
-          <button type="button" class="btn-secondary" data-close-modal="genericModal">Tutup</button>
-        </div>
-      </form>`,
-      (body) => {
-        body.querySelector("#formBuku").addEventListener("submit", (e) => {
-          e.preventDefault();
-          const fd = new FormData(e.target);
-          yd.perpustakaan.push({
-            id: window.DataStore.uid("bk"),
-            judul: String(fd.get("judul")).trim(),
-            pengarang: String(fd.get("pengarang") || "").trim(),
-            tahunTerbit: String(fd.get("tahunTerbit") || "").trim(),
-            jumlah: Number(fd.get("jumlah")) || 0,
-            keterangan: String(fd.get("keterangan") || "").trim()
-          });
-          window.DataStore.save();
-          window.UI.closeModal("genericModal");
-          window.UI.toast("Data buku perpustakaan ditambahkan.", "success");
           window.Views.excel(container);
         });
       }
