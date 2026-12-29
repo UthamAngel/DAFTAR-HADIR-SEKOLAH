@@ -1,6 +1,4 @@
-// Konfigurasi Admin (Login Google / Gmail via Firebase Authentication)
-// Daftar email yang diizinkan mengedit data. Anda dapat menambah/mengubah email di sini.
-// Pastikan email yang sama juga ditulis pada Rules Cloud Firestore.
+// Konfigurasi Admin (Google Sign-In) & Pelihat (Firebase Anonymous Auth)
 window.ADMIN_CONFIG = {
   adminEmails: [
     "rustamlapodi8184@gmail.com"
@@ -9,6 +7,7 @@ window.ADMIN_CONFIG = {
 
 window.AdminAuth = {
   currentUser: null,
+  localViewer: false,
 
   isAdminEmail(email) {
     if (!email) return false;
@@ -19,11 +18,27 @@ window.AdminAuth = {
   },
 
   isLoggedIn() {
-    return Boolean(this.currentUser && this.isAdminEmail(this.currentUser.email));
+    return Boolean(
+      this.currentUser &&
+      !this.currentUser.isAnonymous &&
+      this.isAdminEmail(this.currentUser.email)
+    );
+  },
+
+  isViewer() {
+    return Boolean(
+      (this.currentUser && this.currentUser.isAnonymous) ||
+      this.localViewer
+    );
+  },
+
+  hasAccess() {
+    return this.isLoggedIn() || this.isViewer();
   },
 
   setUser(user) {
     this.currentUser = user || null;
+    if (user) this.localViewer = false;
   },
 
   async loginWithGoogle() {
@@ -41,14 +56,43 @@ window.AdminAuth = {
       throw new Error("Akun Google ini tidak memiliki akses admin.");
     }
 
+    this.localViewer = false;
     this.currentUser = user;
     return user;
   },
 
+  async loginAsViewer() {
+    // Jika Firebase Auth tersedia, gunakan Anonymous Authentication
+    if (window.FirebaseDB && window.FirebaseDB.auth) {
+      try {
+        const result = await window.FirebaseDB.auth.signInAnonymously();
+        this.localViewer = false;
+        this.currentUser = result.user;
+        return result.user;
+      } catch (err) {
+        const code = err && err.code ? err.code : "";
+        if (code === "auth/operation-not-allowed") {
+          throw new Error("Mode Pelihat belum aktif di Firebase. Aktifkan 'Anonymous' di Firebase Console → Authentication → Sign-in method.");
+        }
+        throw new Error((err && err.message) ? err.message : "Gagal masuk sebagai Pelihat.");
+      }
+    }
+
+    // Fallback khusus mode penyimpanan lokal (tanpa Firebase)
+    this.currentUser = null;
+    this.localViewer = true;
+    return { isAnonymous: true, local: true };
+  },
+
   async logout() {
     this.currentUser = null;
+    this.localViewer = false;
     if (window.FirebaseDB && window.FirebaseDB.auth) {
-      await window.FirebaseDB.auth.signOut();
+      try {
+        await window.FirebaseDB.auth.signOut();
+      } catch (e) {
+        console.warn("Gagal signOut Firebase:", e);
+      }
     }
   }
 };

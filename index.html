@@ -17,7 +17,52 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
 </head>
-<body>
+<body class="curtain-locked">
+  <!-- Curtain Loading Screen & Halaman Pilihan Masuk (mengunci data sebelum Login / Masuk) -->
+  <div id="appCurtain" class="app-curtain no-print" aria-live="polite">
+    <div class="curtain-panel curtain-left" aria-hidden="true"></div>
+    <div class="curtain-panel curtain-right" aria-hidden="true"></div>
+
+    <div class="curtain-center">
+      <!-- Tahap 1: Loading Screen -->
+      <div id="curtainLoading" class="curtain-card">
+        <div class="curtain-logo-wrap">
+          <img src="logo.jpg" alt="Logo Sekolah" class="curtain-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+          <div class="curtain-logo-fallback" style="display:none;"><i class="fa-solid fa-school"></i></div>
+        </div>
+        <h2 class="curtain-school" id="curtainSchoolName">SMP. NEGERI 07 WAESAMA</h2>
+        <div class="curtain-bar-track" aria-hidden="true">
+          <div class="curtain-bar-fill"></div>
+        </div>
+        <p class="curtain-status">Memuat data sekolah...</p>
+      </div>
+
+      <!-- Tahap 2: Halaman Pilihan Masuk (hanya 2 tombol ringkas: Login & Masuk) -->
+      <div id="curtainChoice" class="curtain-card hidden">
+        <div class="curtain-logo-wrap">
+          <img src="logo.jpg" alt="Logo Sekolah" class="curtain-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+          <div class="curtain-logo-fallback" style="display:none;"><i class="fa-solid fa-school"></i></div>
+        </div>
+        <h2 class="curtain-school" id="curtainChoiceSchoolName">SMP. NEGERI 07 WAESAMA</h2>
+        <p class="curtain-sub">Daftar Hadir Sekolah</p>
+
+        <div id="curtainError" class="form-error hidden" style="margin-bottom:12px;"></div>
+
+        <div class="curtain-btn-row">
+          <button type="button" id="btnCurtainLogin" class="curtain-btn curtain-btn-login">
+            <i class="fa-solid fa-user-shield"></i>
+            <span>Login</span>
+          </button>
+          <button type="button" id="btnCurtainMasuk" class="curtain-btn curtain-btn-masuk">
+            <i class="fa-solid fa-eye"></i>
+            <span>Masuk</span>
+          </button>
+        </div>
+
+        <p class="curtain-hint"><strong>Login</strong> khusus Admin &middot; <strong>Masuk</strong> khusus Pelihat</p>
+      </div>
+    </div>
+  </div>
   <!-- Lapisan Latar Belakang (taruh file background.jpg sejajar index.html untuk gambar kustom) -->
   <div class="bg-layer" aria-hidden="true"></div>
   <div class="bg-overlay" aria-hidden="true"></div>
