@@ -71,11 +71,14 @@
   <header class="app-header no-print">
     <div class="brand-bar">
       <div class="brand-left">
-        <div class="brand-logo"><i class="fa-solid fa-school"></i></div>
+        <div class="brand-logo brand-logo-custom">
+          <img src="logo.jpg" alt="Logo Sekolah" class="brand-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';">
+          <i class="fa-solid fa-school" style="display:none;"></i>
+        </div>
         <div>
           <h1 class="brand-title" id="headerSchoolName">Sistem Daftar Hadir Sekolah</h1>
           <div class="brand-meta">
-            <span id="syncStatus" class="sync-badge sync-local"><i class="fa-solid fa-circle-dot"></i> Penyimpanan Lokal</span>
+            <span id="syncStatus" class="sync-badge sync-connecting"><i class="fa-solid fa-spinner fa-spin"></i> Menunggu Koneksi</span>
             <span id="yearLockBadge" class="lock-badge hidden"><i class="fa-solid fa-lock"></i> Tahun Terkunci (Baca Saja)</span>
           </div>
         </div>

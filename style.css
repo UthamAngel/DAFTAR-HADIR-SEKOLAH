@@ -1971,3 +1971,41 @@ body.curtain-locked {
     display: none !important;
   }
 }
+
+
+/* ===== Update v22: Logo Custom Header & 4 Status Koneksi ===== */
+.brand-logo.brand-logo-custom {
+  background: #fff !important;
+  border: 1.5px solid rgba(15, 23, 42, 0.08);
+  padding: 4px;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 8px;
+}
+
+.sync-badge.sync-live {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+.sync-badge.sync-connecting {
+  background: #fef9c3 !important;
+  color: #854d0e !important;
+}
+
+.sync-badge.sync-offline {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+}
+
+.sync-badge.sync-disconnected {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+}
