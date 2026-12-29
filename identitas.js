@@ -39,6 +39,14 @@ function normalizeKelas(raw, fallback = "VII.A") {
   return fallback;
 }
 
+
+function normalizeJK(raw) {
+  const t = String(raw || "").trim().toUpperCase();
+  if (t.startsWith("P") || t.includes("PEREMPUAN") || t.includes("WANITA") || t === "F") return "P";
+  if (t.startsWith("L") || t.includes("LAKI") || t.includes("PRIA") || t === "M") return "L";
+  return "";
+}
+
 function normalizeJabatanGuru(raw) {
   const t = String(raw || "").toLowerCase();
   if (t.includes("kepala") || t.includes("kepsek")) return "Kepala Sekolah";
@@ -93,8 +101,8 @@ function downloadTemplateExcel(type) {
   } else {
     fileName = "Template_Import_Siswa.xlsx";
     rows = [
-      { "Nama Lengkap": "Andi Saputra", NIS: "1001", Kelas: "VII.A" },
-      { "Nama Lengkap": "Budi Santoso", NIS: "1002", Kelas: "VII.B" }
+      { "Nama Lengkap": "Andi Saputra", NIS: "1001", Kelas: "VII.A", "Jenis Kelamin": "L" },
+      { "Nama Lengkap": "Siti Aisyah", NIS: "1002", Kelas: "VII.B", "Jenis Kelamin": "P" }
     ];
   }
   const ws = XLSX.utils.json_to_sheet(rows);
@@ -123,8 +131,8 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
     siswa: {
       title: "Tambah Massal Data Siswa",
       guide: "Tempel 1 siswa per baris (pisahkan dengan koma, titik koma, atau Tab dari Excel).",
-      format: "Nama Lengkap, NIS, Kelas (VII.A, VII.B, VIII.A, VIII.B, IX.A, IX.B)",
-      placeholder: `Ahmad Fauzi, 2401, ${defaultKelas}\nDewi Lestari, 2402, ${defaultKelas}`
+      format: "Nama Lengkap, NIS, Kelas (VII.A-IX.B), JK (L/P)",
+      placeholder: `Ahmad Fauzi, 2401, ${defaultKelas}, L\nDewi Lestari, 2402, ${defaultKelas}, P`
     }
   }[type];
 
@@ -183,6 +191,7 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
               nama,
               nis: (cols[1] || "").trim(),
               kelas: normalizeKelas(cols[2], defaultKelas),
+              jk: normalizeJK(cols[3]),
               mutasi: false,
               masukBulan: 0,
               statusAkhir: ""
@@ -293,6 +302,7 @@ function openImportExcelModal(type, yd, rootContainer, defaultKelas = "VII.A") {
                   nama,
                   nis: pickField(row, ["NIS", "NISN", "Nomor Induk", "No Induk"]),
                   kelas: normalizeKelas(pickField(row, ["Kelas", "Rombel", "Kelas Saat Ini"]), defaultKelas),
+                  jk: normalizeJK(pickField(row, ["Jenis Kelamin", "JK", "L/P", "Gender", "Kelamin"])),
                   mutasi: false,
                   masukBulan: 0,
                   statusAkhir: ""
@@ -851,6 +861,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
             <th class="text-center">No</th>
             <th>Nama Siswa</th>
             <th>NIS</th>
+            <th class="text-center">JK</th>
             <th class="text-center">Kelas</th>
             <th class="text-center">Aksi</th>
           </tr>
@@ -865,6 +876,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
                   <td class="text-center">${i + 1}</td>
                   <td>${window.UI.esc(s.nama)}</td>
                   <td>${window.UI.esc(s.nis || "-")}</td>
+                  <td class="text-center"><span class="badge ${s.jk === "P" ? "badge-jk-p" : s.jk === "L" ? "badge-jk-l" : ""}">${window.UI.esc(s.jk || "-")}</span></td>
                   <td class="text-center"><span class="badge badge-pns">${window.UI.esc(s.kelas)}</span></td>
                   <td class="text-center">
                     <button class="btn-secondary btn-sm" title="Edit" data-edit-s="${s.id}" ${editable ? "" : "disabled"}><i class="fa-solid fa-pen"></i></button>
@@ -874,7 +886,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
                 </tr>`
                   )
                   .join("")
-              : `<tr><td colspan="5" class="empty-state"><i class="fa-solid fa-user-graduate"></i>Belum ada data siswa pada kelas ini.</td></tr>`
+              : `<tr><td colspan="6" class="empty-state"><i class="fa-solid fa-user-graduate"></i>Belum ada data siswa pada kelas ini.</td></tr>`
           }
         </tbody>
       </table>
@@ -894,6 +906,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
   const openSiswaForm = (item = null) => {
     if (!window.UI.requireEdit()) return;
     let kelas = item ? item.kelas : defaultCls;
+    let jk = item ? (item.jk || "L") : "L";
 
     window.UI.openFormModal(
       item ? "Edit Data Siswa" : "Tambah Data Siswa",
@@ -907,6 +920,13 @@ function renderSiswa(target, yd, editable, rootContainer) {
           <input type="text" name="nis" value="${window.UI.esc(item ? item.nis : "")}" placeholder="Nomor Induk Siswa">
         </div>
         <div class="form-group">
+          <label>Jenis Kelamin</label>
+          <div class="toggle-group" id="tgJkSiswa">
+            <button type="button" class="toggle-btn ${jk === "L" ? "active" : ""}" data-val="L">Laki-laki (L)</button>
+            <button type="button" class="toggle-btn ${jk === "P" ? "active" : ""}" data-val="P">Perempuan (P)</button>
+          </div>
+        </div>
+        <div class="form-group">
           <label>Kelas</label>
           <div class="toggle-group" id="tgKelasSiswa">
             ${window.CLASSES.map((c) => `<button type="button" class="toggle-btn ${kelas === c ? "active" : ""}" data-val="${c}">${c}</button>`).join("")}
@@ -918,6 +938,13 @@ function renderSiswa(target, yd, editable, rootContainer) {
         </div>
       </form>`,
       (body) => {
+        body.querySelectorAll("#tgJkSiswa .toggle-btn").forEach((b) =>
+          b.addEventListener("click", () => {
+            body.querySelectorAll("#tgJkSiswa .toggle-btn").forEach((x) => x.classList.remove("active"));
+            b.classList.add("active");
+            jk = b.dataset.val;
+          })
+        );
         body.querySelectorAll("#tgKelasSiswa .toggle-btn").forEach((b) =>
           b.addEventListener("click", () => {
             body.querySelectorAll("#tgKelasSiswa .toggle-btn").forEach((x) => x.classList.remove("active"));
@@ -931,7 +958,8 @@ function renderSiswa(target, yd, editable, rootContainer) {
           const payload = {
             nama: String(fd.get("nama")).trim(),
             nis: String(fd.get("nis")).trim(),
-            kelas
+            kelas,
+            jk
           };
           if (item) {
             Object.assign(item, payload);
