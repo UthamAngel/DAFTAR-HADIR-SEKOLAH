@@ -210,6 +210,10 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
           return;
         }
 
+        if (added > 0) {
+          const srcArr = type === "guru" ? yd.guru : type === "tendik" ? yd.tendik : yd.siswa;
+          srcArr.slice(-added).forEach((rec) => window.DataStore.syncSnapshotRecord(type, rec, window.DataStore.getActiveYear(), activeM));
+        }
         window.DataStore.save();
         window.UI.closeModal("genericModal");
         window.UI.toast(`${added} data berhasil ditambahkan secara massal.`, "success");
@@ -343,6 +347,7 @@ function openImportExcelModal(type, yd, rootContainer, defaultKelas = "VII.A") {
         if (type === "guru") yd.guru.push(...parsedItems);
         else if (type === "tendik") yd.tendik.push(...parsedItems);
         else yd.siswa.push(...parsedItems);
+        parsedItems.forEach((rec) => window.DataStore.syncSnapshotRecord(type, rec, activeY, activeM));
 
         window.DataStore.save();
         window.UI.closeModal("genericModal");
@@ -634,8 +639,11 @@ function renderGuru(target, yd, editable, rootContainer) {
           window.DataStore.freezePriorMonths(activeM);
           if (item) {
             Object.assign(item, payload);
+            window.DataStore.syncSnapshotRecord("guru", item, window.DataStore.getActiveYear(), activeM);
           } else {
-            yd.guru.push(Object.assign({ id: window.DataStore.uid("gr"), mutasi: false, masukBulan: activeM, createdYear: window.DataStore.getActiveYear() }, payload));
+            const rec = Object.assign({ id: window.DataStore.uid("gr"), mutasi: false, masukBulan: activeM, createdYear: window.DataStore.getActiveYear() }, payload);
+            yd.guru.push(rec);
+            window.DataStore.syncSnapshotRecord("guru", rec, window.DataStore.getActiveYear(), activeM);
           }
           window.DataStore.save();
           window.UI.closeModal("genericModal");
@@ -659,6 +667,7 @@ function renderGuru(target, yd, editable, rootContainer) {
       window.DataStore.freezePriorMonths(activeM);
       g.mutasi = true;
       g.mutasiBulan = activeM;
+      window.DataStore.removeSnapshotRecord("guru", g.id, window.DataStore.getActiveYear(), activeM);
       window.DataStore.save();
       window.UI.toast(`${g.nama} dipindahkan ke Mutasi Keluar.`, "info");
       window.Views.identitas(rootContainer);
@@ -670,6 +679,7 @@ function renderGuru(target, yd, editable, rootContainer) {
       if (!confirm("Hapus data guru ini?")) return;
       window.DataStore.freezePriorMonths(window.DataStore.getCurrentMonthIdx());
       yd.guru = yd.guru.filter((x) => x.id !== b.dataset.delG);
+      window.DataStore.removeSnapshotRecord("guru", b.dataset.delG);
       window.DataStore.save();
       window.UI.toast("Data guru dihapus.", "info");
       window.Views.identitas(rootContainer);
@@ -804,8 +814,11 @@ function renderTendik(target, yd, editable, rootContainer) {
           window.DataStore.freezePriorMonths(activeM);
           if (item) {
             Object.assign(item, payload);
+            window.DataStore.syncSnapshotRecord("tendik", item, window.DataStore.getActiveYear(), activeM);
           } else {
-            yd.tendik.push(Object.assign({ id: window.DataStore.uid("td"), mutasi: false, masukBulan: activeM, createdYear: window.DataStore.getActiveYear() }, payload));
+            const rec = Object.assign({ id: window.DataStore.uid("td"), mutasi: false, masukBulan: activeM, createdYear: window.DataStore.getActiveYear() }, payload);
+            yd.tendik.push(rec);
+            window.DataStore.syncSnapshotRecord("tendik", rec, window.DataStore.getActiveYear(), activeM);
           }
           window.DataStore.save();
           window.UI.closeModal("genericModal");
@@ -829,6 +842,7 @@ function renderTendik(target, yd, editable, rootContainer) {
       window.DataStore.freezePriorMonths(activeM);
       t.mutasi = true;
       t.mutasiBulan = activeM;
+      window.DataStore.removeSnapshotRecord("tendik", t.id, window.DataStore.getActiveYear(), activeM);
       window.DataStore.save();
       window.UI.toast(`${t.nama} dipindahkan ke Mutasi Keluar.`, "info");
       window.Views.identitas(rootContainer);
@@ -840,6 +854,7 @@ function renderTendik(target, yd, editable, rootContainer) {
       if (!confirm("Hapus data tenaga kependidikan ini?")) return;
       window.DataStore.freezePriorMonths(window.DataStore.getCurrentMonthIdx());
       yd.tendik = yd.tendik.filter((x) => x.id !== b.dataset.delT);
+      window.DataStore.removeSnapshotRecord("tendik", b.dataset.delT);
       window.DataStore.save();
       window.UI.toast("Data tenaga kependidikan dihapus.", "info");
       window.Views.identitas(rootContainer);
@@ -990,8 +1005,11 @@ function renderSiswa(target, yd, editable, rootContainer) {
           window.DataStore.freezePriorMonths(activeM);
           if (item) {
             Object.assign(item, payload);
+            window.DataStore.syncSnapshotRecord("siswa", item, window.DataStore.getActiveYear(), activeM);
           } else {
-            yd.siswa.push(Object.assign({ id: window.DataStore.uid("sw"), mutasi: false, masukBulan: activeM, createdYear: window.DataStore.getActiveYear(), statusAkhir: "" }, payload));
+            const rec = Object.assign({ id: window.DataStore.uid("sw"), mutasi: false, masukBulan: activeM, createdYear: window.DataStore.getActiveYear(), statusAkhir: "" }, payload);
+            yd.siswa.push(rec);
+            window.DataStore.syncSnapshotRecord("siswa", rec, window.DataStore.getActiveYear(), activeM);
           }
           window.DataStore.save();
           window.UI.closeModal("genericModal");
@@ -1016,6 +1034,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
       s.mutasi = true;
       s.mutasiKelasAwal = s.kelas;
       s.mutasiBulan = activeM;
+      window.DataStore.removeSnapshotRecord("siswa", s.id, window.DataStore.getActiveYear(), activeM);
       window.DataStore.save();
       window.UI.toast(`${s.nama} dipindahkan ke Mutasi Keluar.`, "info");
       window.Views.identitas(rootContainer);
@@ -1027,6 +1046,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
       if (!confirm("Hapus data siswa ini?")) return;
       window.DataStore.freezePriorMonths(window.DataStore.getCurrentMonthIdx());
       yd.siswa = yd.siswa.filter((x) => x.id !== b.dataset.delS);
+      window.DataStore.removeSnapshotRecord("siswa", b.dataset.delS);
       window.DataStore.save();
       window.UI.toast("Data siswa dihapus.", "info");
       window.Views.identitas(rootContainer);

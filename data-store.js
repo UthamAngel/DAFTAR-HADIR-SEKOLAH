@@ -262,6 +262,28 @@ window.DataStore = {
     };
   },
 
+  // Pastikan perubahan (edit/tambah/hapus) di bulan aktif langsung menimpa snapshot bulan tersebut
+  // tanpa menyentuh snapshot bulan-bulan sebelumnya.
+  syncSnapshotRecord(listName, item, year = this.getActiveYear(), monthIdx = this.getCurrentMonthIdx()) {
+    const yd = this.getYearData(year);
+    const mk = String(monthIdx);
+    if (!yd.monthSnapshots || !yd.monthSnapshots[mk]) return;
+    const arr = yd.monthSnapshots[mk][listName];
+    if (!Array.isArray(arr)) return;
+    const idx = arr.findIndex((x) => x.id === item.id);
+    if (idx !== -1) arr[idx] = Object.assign({}, arr[idx], item);
+    else arr.push(Object.assign({}, item));
+  },
+
+  removeSnapshotRecord(listName, id, year = this.getActiveYear(), monthIdx = this.getCurrentMonthIdx()) {
+    const yd = this.getYearData(year);
+    const mk = String(monthIdx);
+    if (!yd.monthSnapshots || !yd.monthSnapshots[mk]) return;
+    const arr = yd.monthSnapshots[mk][listName];
+    if (!Array.isArray(arr)) return;
+    yd.monthSnapshots[mk][listName] = arr.filter((x) => x.id !== id);
+  },
+
   // Pengurutan Guru:
   // 1. Guru Mapel Jabatan Kepala Sekolah
   // 2. Guru Mapel PNS
