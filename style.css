@@ -1008,3 +1008,39 @@ table.data-table tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ===== Update v4: Logo Tut Wuri Handayani di Kiri Kop Surat ===== */
+@media print {
+  .print-cover {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    text-align: center;
+  }
+
+  .print-cover-logo-wrap,
+  .print-cover-spacer {
+    width: 82px;
+    flex: 0 0 82px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .print-cover-logo {
+    width: 78px;
+    height: auto;
+    object-fit: contain;
+    display: block;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-cover-text {
+    flex: 1 1 auto;
+    text-align: center;
+    line-height: 1.3;
+  }
+}

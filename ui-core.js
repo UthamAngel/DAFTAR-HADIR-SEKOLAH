@@ -101,10 +101,16 @@ window.UI = {
     const desa = umum.desa || "Lena";
 
     document.getElementById("printCover").innerHTML = `
-      <div class="cover-line-1">${this.esc(kab)}</div>
-      <div class="cover-line-2">DINAS PENDIDIKAN</div>
-      <div class="cover-line-3">${this.esc(school)}</div>
-      <div class="cover-line-4">${this.esc(addr)}</div>
+      <div class="print-cover-logo-wrap">
+        <img src="logo.jpg" alt="Logo Tut Wuri Handayani" class="print-cover-logo">
+      </div>
+      <div class="print-cover-text">
+        <div class="cover-line-1">${this.esc(kab)}</div>
+        <div class="cover-line-2">DINAS PENDIDIKAN</div>
+        <div class="cover-line-3">${this.esc(school)}</div>
+        <div class="cover-line-4">${this.esc(addr)}</div>
+      </div>
+      <div class="print-cover-spacer" aria-hidden="true"></div>
     `;
     document.getElementById("printMainTitle").textContent = title || "LAPORAN SEKOLAH";
     document.getElementById("printSubTitle").textContent = subtitle || "";
