@@ -340,15 +340,44 @@ window.DataStore = {
     return yd;
   },
 
-  // Masukkan/timpa item berdasarkan ID, NIP/NIS, atau Nama (yang lama otomatis terganti)
+  // Masukkan/timpa item berdasarkan ID, NIP/NIS, atau Nama (yang lama otomatis terganti,
+  // namun ID lama dipertahankan agar data Daftar Absensi & Rekap Absen tetap tersambung otomatis)
   upsertList(arr, newItems, type, year, monthIdx) {
-    const combined = [...(arr || []), ...(newItems || [])];
+    const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const cleanCode = (s) => {
+      const t = String(s || "").trim().toLowerCase().replace(/\s+/g, "");
+      return t === "-" ? "" : t;
+    };
+
+    const existing = Array.isArray(arr) ? arr : [];
+    const mappedNew = (newItems || []).map((it) => {
+      const codeVal = type === "siswa" ? cleanCode(it.nis) : cleanCode(it.nip);
+      const nameVal = norm(it.nama);
+      const match = existing.find((ex) => {
+        if (!ex) return false;
+        if (it.id && ex.id && String(it.id) === String(ex.id)) return true;
+        const exCode = type === "siswa" ? cleanCode(ex.nis) : cleanCode(ex.nip);
+        if (codeVal && exCode && codeVal === exCode) return true;
+        if (nameVal && norm(ex.nama) === nameVal) return true;
+        return false;
+      });
+      if (match) {
+        return Object.assign({}, it, {
+          id: match.id,
+          masukBulan: match.masukBulan !== undefined ? match.masukBulan : it.masukBulan,
+          createdYear: match.createdYear !== undefined ? match.createdYear : it.createdYear
+        });
+      }
+      return it;
+    });
+
+    const combined = [...existing, ...mappedNew];
     const cleaned = this.dedupeList(combined, type);
     const yd = this.getYearData(year);
     const mk = String(monthIdx);
     if (yd.monthSnapshots && yd.monthSnapshots[mk] && Array.isArray(yd.monthSnapshots[mk][type])) {
       yd.monthSnapshots[mk][type] = this.dedupeList(
-        [...yd.monthSnapshots[mk][type], ...(newItems || [])],
+        [...yd.monthSnapshots[mk][type], ...mappedNew],
         type
       );
     }

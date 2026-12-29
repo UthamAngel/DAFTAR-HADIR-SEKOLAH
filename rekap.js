@@ -37,8 +37,8 @@ window.RekapHelper = {
       (r.guru || []).forEach((g) => { if (!gMap.has(g.id)) gMap.set(g.id, g); });
       (r.tendik || []).forEach((t) => { if (!tMap.has(t.id)) tMap.set(t.id, t); });
     });
-    const guru = window.DataStore.sortGuru(Array.from(gMap.values()));
-    const tendik = window.DataStore.sortTendik(Array.from(tMap.values()));
+    const guru = window.DataStore.sortGuru(window.DataStore.dedupeList(Array.from(gMap.values()), "guru"));
+    const tendik = window.DataStore.sortTendik(window.DataStore.dedupeList(Array.from(tMap.values()), "tendik"));
     const people = [
       ...guru.map((g) => ({ id: g.id, nama: g.nama, nip: g.nip || "-", kategori: g.jabatan === "Kepala Sekolah" ? "Guru / Kepsek" : `Guru ${g.status}` })),
       ...tendik.map((t) => ({ id: t.id, nama: t.nama, nip: t.nip || "-", kategori: `Tendik ${t.jabatan}` }))
@@ -59,7 +59,7 @@ window.RekapHelper = {
         if (!sMap.has(s.id)) sMap.set(s.id, s);
       });
     });
-    const list = window.DataStore.sortSiswa(Array.from(sMap.values()));
+    const list = window.DataStore.sortSiswa(window.DataStore.dedupeList(Array.from(sMap.values()), "siswa"));
     return list.map((s) => {
       const counts = this.tally(yd.absenSiswa, months, (m) => `${m}-${kelas}-${s.id}`);
       return { id: s.id, nama: s.nama, nis: s.nis || "-", kelas: s.kelas, ...counts };
@@ -77,6 +77,10 @@ window.Views.rekap = function (container) {
   const st = window.Views.rekapState;
   const year = window.DataStore.getActiveYear();
   const yd = window.DataStore.getYearData(year);
+  if (window.DataStore.getCurrentMonthIdx) {
+    st.monthIdx = Number(window.DataStore.getCurrentMonthIdx());
+  }
+  window.DataStore.carryOverFromPrevYearIfEmpty(year);
 
   const periodText = window.RekapHelper.periodLabel(st.mode, st.monthIdx, st.semester, year);
   const rows =
@@ -224,6 +228,8 @@ window.Views.rekap = function (container) {
   );
   container.querySelector("#rekapMonthSelect")?.addEventListener("change", (e) => {
     st.monthIdx = Number(e.target.value);
+    if (window.Views.absensiState) window.Views.absensiState.monthIdx = st.monthIdx;
+    if (window.App && typeof window.App.syncMonthSelect === "function") window.App.syncMonthSelect();
     window.Views.rekap(container);
   });
   container.querySelector("#rekapSemSelect")?.addEventListener("change", (e) => {
