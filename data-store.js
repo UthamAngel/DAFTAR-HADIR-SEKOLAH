@@ -50,7 +50,8 @@ function createEmptyYearData() {
     absenGuru: {},     // { "bulanIdx-id": { "tgl": "H"|"A"|"I"|"S"|"L" } }
     absenSiswa: {},    // { "bulanIdx-kelas-id": { "tgl": "H"|"A"|"I"|"S"|"L" } }
     sarpras: [],       // { id, nama, jumlah, kondisi, keterangan }
-    perpustakaan: []   // { id, judul, pengarang, tahunTerbit, jumlah, keterangan }
+    perpustakaan: [],  // { id, judul, pengarang, tahunTerbit, jumlah, keterangan }
+    monthSnapshots: {} // { "0": { guru, tendik, siswa }, ... } arsip daftar nama bulan sebelumnya
   };
 }
 
@@ -127,6 +128,7 @@ window.DataStore = {
     if (!this.state.years.includes(y)) return;
     this.state.activeYear = y;
     this.ensureYear(y);
+    this.carryOverFromPrevYearIfEmpty(y);
     this.save();
   },
 
@@ -170,6 +172,88 @@ window.DataStore = {
     this.state.byYear[String(nextY)] = fresh;
     this.save();
     return nextY;
+  },
+
+  getCurrentMonthIdx() {
+    if (window.Views && window.Views.absensiState && window.Views.absensiState.monthIdx !== undefined) {
+      return Number(window.Views.absensiState.monthIdx);
+    }
+    const sel = document.getElementById("globalMonthSelect");
+    if (sel && sel.value !== "") return Number(sel.value);
+    return new Date().getMonth();
+  },
+
+  // Salin otomatis identitas dari tahun sebelumnya yang memiliki data jika tahun ini masih kosong
+  carryOverFromPrevYearIfEmpty(year) {
+    const y = Number(year);
+    const cur = this.ensureYear(y);
+    const hasAny = (cur.guru && cur.guru.length) || (cur.tendik && cur.tendik.length) || (cur.siswa && cur.siswa.length);
+    if (hasAny) return false;
+
+    const prevYears = this.state.years.filter((yr) => yr < y).sort((a, b) => b - a);
+    for (const py of prevYears) {
+      const prev = this.state.byYear[String(py)];
+      if (!prev) continue;
+      const pHas = (prev.guru && prev.guru.length) || (prev.tendik && prev.tendik.length) || (prev.siswa && prev.siswa.length);
+      if (!pHas) continue;
+
+      cur.kepalaSekolah = (prev.kepalaSekolah || []).map((x) => Object.assign({}, x));
+      cur.guru = (prev.guru || []).filter((g) => !g.mutasi).map((g) => Object.assign({}, g, { masukBulan: 0 }));
+      cur.tendik = (prev.tendik || []).filter((t) => !t.mutasi).map((t) => Object.assign({}, t, { masukBulan: 0 }));
+      cur.siswa = (prev.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus").map((s) => Object.assign({}, s, { masukBulan: 0 }));
+      this.save();
+      return true;
+    }
+    return false;
+  },
+
+  // Cek apakah bulan m sudah memiliki catatan absensi tersimpan
+  monthHasAttendance(yd, monthIdx) {
+    const prefix = `${monthIdx}-`;
+    const hasG = Object.keys(yd.absenGuru || {}).some((k) => k.startsWith(prefix) && Object.keys(yd.absenGuru[k] || {}).length > 0);
+    if (hasG) return true;
+    const hasS = Object.keys(yd.absenSiswa || {}).some((k) => k.startsWith(prefix) && Object.keys(yd.absenSiswa[k] || {}).length > 0);
+    return hasS;
+  },
+
+  // Bekukan daftar nama bulan-bulan sebelumnya sebelum terjadi perubahan/penambahan pada bulan berjalan
+  freezePriorMonths(cutoffMonthIdx, year = this.getActiveYear()) {
+    const yd = this.getYearData(year);
+    if (!yd.monthSnapshots) yd.monthSnapshots = {};
+    const limit = Math.max(0, Math.min(12, Number(cutoffMonthIdx)));
+    let changed = false;
+
+    for (let m = 0; m < limit; m++) {
+      const mk = String(m);
+      if (yd.monthSnapshots[mk]) continue;
+      // Simpan snapshot daftar aktif bulan m sehingga perubahan di bulan berjalan tidak memengaruhi bulan m
+      yd.monthSnapshots[mk] = {
+        guru: (yd.guru || []).filter((g) => (g.masukBulan || 0) <= m && (!g.mutasi || (g.mutasiBulan !== undefined && g.mutasiBulan > m))).map((x) => Object.assign({}, x)),
+        tendik: (yd.tendik || []).filter((t) => (t.masukBulan || 0) <= m && (!t.mutasi || (t.mutasiBulan !== undefined && t.mutasiBulan > m))).map((x) => Object.assign({}, x)),
+        siswa: (yd.siswa || []).filter((s) => (s.masukBulan || 0) <= m && s.statusAkhir !== "Lulus" && (!s.mutasi || (s.mutasiBulan !== undefined && s.mutasiBulan > m))).map((x) => Object.assign({}, x))
+      };
+      changed = true;
+    }
+    return changed;
+  },
+
+  // Ambil daftar Guru, Tendik, dan Siswa sesuai kondisi bulan m (snapshot jika sudah dibekukan)
+  getRosterForMonth(year, monthIdx) {
+    const yd = this.getYearData(year);
+    const mk = String(monthIdx);
+    if (yd.monthSnapshots && yd.monthSnapshots[mk]) {
+      return {
+        guru: yd.monthSnapshots[mk].guru || [],
+        tendik: yd.monthSnapshots[mk].tendik || [],
+        siswa: yd.monthSnapshots[mk].siswa || []
+      };
+    }
+    const m = Number(monthIdx);
+    return {
+      guru: (yd.guru || []).filter((g) => !g.mutasi && (g.masukBulan || 0) <= m),
+      tendik: (yd.tendik || []).filter((t) => !t.mutasi && (t.masukBulan || 0) <= m),
+      siswa: (yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus" && (s.masukBulan || 0) <= m)
+    };
   },
 
   // Pengurutan Guru:

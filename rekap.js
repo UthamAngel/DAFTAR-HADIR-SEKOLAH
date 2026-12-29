@@ -29,8 +29,16 @@ window.RekapHelper = {
 
   computeGuruRows(yd, mode, monthIdx, semester) {
     const months = this.getMonthsRange(mode, monthIdx, semester);
-    const guru = window.DataStore.sortGuru(yd.guru || []);
-    const tendik = window.DataStore.sortTendik(yd.tendik || []);
+    const year = window.DataStore.getActiveYear();
+    const gMap = new Map();
+    const tMap = new Map();
+    months.forEach((m) => {
+      const r = window.DataStore.getRosterForMonth(year, m);
+      (r.guru || []).forEach((g) => { if (!gMap.has(g.id)) gMap.set(g.id, g); });
+      (r.tendik || []).forEach((t) => { if (!tMap.has(t.id)) tMap.set(t.id, t); });
+    });
+    const guru = window.DataStore.sortGuru(Array.from(gMap.values()));
+    const tendik = window.DataStore.sortTendik(Array.from(tMap.values()));
     const people = [
       ...guru.map((g) => ({ id: g.id, nama: g.nama, nip: g.nip || "-", kategori: g.jabatan === "Kepala Sekolah" ? "Guru / Kepsek" : `Guru ${g.status}` })),
       ...tendik.map((t) => ({ id: t.id, nama: t.nama, nip: t.nip || "-", kategori: `Tendik ${t.jabatan}` }))
@@ -43,7 +51,15 @@ window.RekapHelper = {
 
   computeSiswaRows(yd, kelas, mode, monthIdx, semester) {
     const months = this.getMonthsRange(mode, monthIdx, semester);
-    const list = window.DataStore.sortSiswa((yd.siswa || []).filter((s) => s.kelas === kelas && s.statusAkhir !== "Lulus"));
+    const year = window.DataStore.getActiveYear();
+    const sMap = new Map();
+    months.forEach((m) => {
+      const r = window.DataStore.getRosterForMonth(year, m);
+      (r.siswa || []).filter((s) => s.kelas === kelas).forEach((s) => {
+        if (!sMap.has(s.id)) sMap.set(s.id, s);
+      });
+    });
+    const list = window.DataStore.sortSiswa(Array.from(sMap.values()));
     return list.map((s) => {
       const counts = this.tally(yd.absenSiswa, months, (m) => `${m}-${kelas}-${s.id}`);
       return { id: s.id, nama: s.nama, nis: s.nis || "-", kelas: s.kelas, ...counts };

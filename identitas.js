@@ -159,6 +159,8 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
         const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         let added = 0;
 
+        const activeM = window.DataStore.getCurrentMonthIdx();
+        window.DataStore.freezePriorMonths(activeM);
         lines.forEach((line) => {
           const cols = splitMassLine(line);
           const nama = (cols[0] || "").trim();
@@ -173,7 +175,7 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
               status: normalizeStatusPegawai(cols[3]),
               sertifikasi: normalizeSertifikasi(cols[4]),
               mutasi: false,
-              masukBulan: 0
+              masukBulan: activeM
             });
           } else if (type === "tendik") {
             yd.tendik.push({
@@ -183,7 +185,7 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
               jabatan: normalizeJabatanTendik(cols[2]),
               status: normalizeStatusPegawai(cols[3]),
               mutasi: false,
-              masukBulan: 0
+              masukBulan: activeM
             });
           } else {
             yd.siswa.push({
@@ -193,7 +195,7 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
               kelas: normalizeKelas(cols[2], defaultKelas),
               jk: normalizeJK(cols[3]),
               mutasi: false,
-              masukBulan: 0,
+              masukBulan: activeM,
               statusAkhir: ""
             });
           }
@@ -331,6 +333,9 @@ function openImportExcelModal(type, yd, rootContainer, defaultKelas = "VII.A") {
 
       btnConfirm.addEventListener("click", () => {
         if (!parsedItems.length) return;
+        const activeM = window.DataStore.getCurrentMonthIdx();
+        window.DataStore.freezePriorMonths(activeM);
+        parsedItems.forEach((x) => { x.masukBulan = activeM; });
         if (type === "guru") yd.guru.push(...parsedItems);
         else if (type === "tendik") yd.tendik.push(...parsedItems);
         else yd.siswa.push(...parsedItems);
@@ -619,10 +624,12 @@ function renderGuru(target, yd, editable, rootContainer) {
             status,
             sertifikasi
           };
+          const activeM = window.DataStore.getCurrentMonthIdx();
+          window.DataStore.freezePriorMonths(activeM);
           if (item) {
             Object.assign(item, payload);
           } else {
-            yd.guru.push(Object.assign({ id: window.DataStore.uid("gr"), mutasi: false, masukBulan: 0 }, payload));
+            yd.guru.push(Object.assign({ id: window.DataStore.uid("gr"), mutasi: false, masukBulan: activeM }, payload));
           }
           window.DataStore.save();
           window.UI.closeModal("genericModal");
@@ -642,8 +649,10 @@ function renderGuru(target, yd, editable, rootContainer) {
       if (!window.UI.requireEdit()) return;
       const g = yd.guru.find((x) => x.id === b.dataset.mutasiG);
       if (!g || !confirm(`Mutasi keluar guru "${g.nama}"?`)) return;
+      const activeM = window.DataStore.getCurrentMonthIdx();
+      window.DataStore.freezePriorMonths(activeM);
       g.mutasi = true;
-      g.mutasiBulan = new Date().getMonth();
+      g.mutasiBulan = activeM;
       window.DataStore.save();
       window.UI.toast(`${g.nama} dipindahkan ke Mutasi Keluar.`, "info");
       window.Views.identitas(rootContainer);
@@ -653,6 +662,7 @@ function renderGuru(target, yd, editable, rootContainer) {
     b.addEventListener("click", () => {
       if (!window.UI.requireEdit()) return;
       if (!confirm("Hapus data guru ini?")) return;
+      window.DataStore.freezePriorMonths(window.DataStore.getCurrentMonthIdx());
       yd.guru = yd.guru.filter((x) => x.id !== b.dataset.delG);
       window.DataStore.save();
       window.UI.toast("Data guru dihapus.", "info");
@@ -782,10 +792,12 @@ function renderTendik(target, yd, editable, rootContainer) {
             jabatan,
             status
           };
+          const activeM = window.DataStore.getCurrentMonthIdx();
+          window.DataStore.freezePriorMonths(activeM);
           if (item) {
             Object.assign(item, payload);
           } else {
-            yd.tendik.push(Object.assign({ id: window.DataStore.uid("td"), mutasi: false, masukBulan: 0 }, payload));
+            yd.tendik.push(Object.assign({ id: window.DataStore.uid("td"), mutasi: false, masukBulan: activeM }, payload));
           }
           window.DataStore.save();
           window.UI.closeModal("genericModal");
@@ -805,8 +817,10 @@ function renderTendik(target, yd, editable, rootContainer) {
       if (!window.UI.requireEdit()) return;
       const t = yd.tendik.find((x) => x.id === b.dataset.mutasiT);
       if (!t || !confirm(`Mutasi keluar "${t.nama}"?`)) return;
+      const activeM = window.DataStore.getCurrentMonthIdx();
+      window.DataStore.freezePriorMonths(activeM);
       t.mutasi = true;
-      t.mutasiBulan = new Date().getMonth();
+      t.mutasiBulan = activeM;
       window.DataStore.save();
       window.UI.toast(`${t.nama} dipindahkan ke Mutasi Keluar.`, "info");
       window.Views.identitas(rootContainer);
@@ -816,6 +830,7 @@ function renderTendik(target, yd, editable, rootContainer) {
     b.addEventListener("click", () => {
       if (!window.UI.requireEdit()) return;
       if (!confirm("Hapus data tenaga kependidikan ini?")) return;
+      window.DataStore.freezePriorMonths(window.DataStore.getCurrentMonthIdx());
       yd.tendik = yd.tendik.filter((x) => x.id !== b.dataset.delT);
       window.DataStore.save();
       window.UI.toast("Data tenaga kependidikan dihapus.", "info");
@@ -961,10 +976,12 @@ function renderSiswa(target, yd, editable, rootContainer) {
             kelas,
             jk
           };
+          const activeM = window.DataStore.getCurrentMonthIdx();
+          window.DataStore.freezePriorMonths(activeM);
           if (item) {
             Object.assign(item, payload);
           } else {
-            yd.siswa.push(Object.assign({ id: window.DataStore.uid("sw"), mutasi: false, masukBulan: 0, statusAkhir: "" }, payload));
+            yd.siswa.push(Object.assign({ id: window.DataStore.uid("sw"), mutasi: false, masukBulan: activeM, statusAkhir: "" }, payload));
           }
           window.DataStore.save();
           window.UI.closeModal("genericModal");
@@ -984,9 +1001,11 @@ function renderSiswa(target, yd, editable, rootContainer) {
       if (!window.UI.requireEdit()) return;
       const s = yd.siswa.find((x) => x.id === b.dataset.mutasiS);
       if (!s || !confirm(`Mutasi keluar siswa "${s.nama}" dari kelas ${s.kelas}?`)) return;
+      const activeM = window.DataStore.getCurrentMonthIdx();
+      window.DataStore.freezePriorMonths(activeM);
       s.mutasi = true;
       s.mutasiKelasAwal = s.kelas;
-      s.mutasiBulan = new Date().getMonth();
+      s.mutasiBulan = activeM;
       window.DataStore.save();
       window.UI.toast(`${s.nama} dipindahkan ke Mutasi Keluar.`, "info");
       window.Views.identitas(rootContainer);
@@ -996,6 +1015,7 @@ function renderSiswa(target, yd, editable, rootContainer) {
     b.addEventListener("click", () => {
       if (!window.UI.requireEdit()) return;
       if (!confirm("Hapus data siswa ini?")) return;
+      window.DataStore.freezePriorMonths(window.DataStore.getCurrentMonthIdx());
       yd.siswa = yd.siswa.filter((x) => x.id !== b.dataset.delS);
       window.DataStore.save();
       window.UI.toast("Data siswa dihapus.", "info");

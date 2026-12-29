@@ -126,9 +126,12 @@ window.Views.absensi = function (container) {
   let storeMap = null;
   let keyPrefix = "";
 
+  window.DataStore.carryOverFromPrevYearIfEmpty(year);
+  const roster = window.DataStore.getRosterForMonth(year, st.monthIdx);
+
   if (st.subTab === "guru") {
-    const guru = window.DataStore.sortGuru((yd.guru || []).filter((g) => !g.mutasi && (g.masukBulan || 0) <= st.monthIdx));
-    const tendik = window.DataStore.sortTendik((yd.tendik || []).filter((t) => !t.mutasi && (t.masukBulan || 0) <= st.monthIdx));
+    const guru = window.DataStore.sortGuru(roster.guru || []);
+    const tendik = window.DataStore.sortTendik(roster.tendik || []);
     rows = [
       ...guru.map((g) => ({ id: g.id, nama: g.nama })),
       ...tendik.map((t) => ({ id: t.id, nama: t.nama }))
@@ -137,7 +140,7 @@ window.Views.absensi = function (container) {
     keyPrefix = `${st.monthIdx}-`;
   } else {
     const siswa = window.DataStore.sortSiswa(
-      (yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus" && s.kelas === st.kelas && (s.masukBulan || 0) <= st.monthIdx)
+      (roster.siswa || []).filter((s) => s.kelas === st.kelas)
     );
     rows = siswa.map((s) => ({ id: s.id, nama: s.nama }));
     storeMap = yd.absenSiswa;
