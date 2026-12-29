@@ -88,7 +88,21 @@ window.UI = {
     stEl.textContent = `@media print { @page { size: A4 ${mode}; margin: 12mm; } }`;
   },
 
-  executePrint({ title, subtitle, tableHtml, orientation }) {
+  _lastSigDay: "",
+  _lastSigMonth: "",
+
+  formatSignatureDate(sigDay, sigMonth, activeYear) {
+    const dayStr = String(sigDay || "").trim();
+    const hasMonth = sigMonth !== "" && sigMonth !== null && sigMonth !== undefined && window.MONTHS && window.MONTHS[Number(sigMonth)];
+    const monthStr = hasMonth ? window.MONTHS[Number(sigMonth)] : "";
+
+    if (dayStr && monthStr) return `${dayStr} ${monthStr} ${activeYear}`;
+    if (!dayStr && monthStr) return `....... ${monthStr} ${activeYear}`;
+    if (dayStr && !monthStr) return `${dayStr} .............. ${activeYear}`;
+    return `........................ ${activeYear}`;
+  },
+
+  executePrint({ title, subtitle, tableHtml, orientation, sigDay, sigMonth }) {
     this.applyPageOrientation(orientation);
 
     const umum = window.DataStore.state.dataUmum || {};
@@ -125,8 +139,9 @@ window.UI = {
     const activeYear = (window.DataStore && window.DataStore.getActiveYear)
       ? window.DataStore.getActiveYear()
       : new Date().getFullYear();
+    const sigDateText = this.formatSignatureDate(sigDay, sigMonth, activeYear);
     document.getElementById("printSignature").innerHTML = `
-      <div>${this.esc(desa)}, ........................ ${this.esc(activeYear)}</div>
+      <div>${this.esc(desa)}, ${this.esc(sigDateText)}</div>
       <div>Kepala Sekolah,</div>
       <div class="sig-space"></div>
       <div class="sig-name">${this.esc(ks.nama || "")}</div>
@@ -136,12 +151,50 @@ window.UI = {
     setTimeout(() => window.print(), 80);
   },
 
-  // Menampilkan pilihan orientasi cetak A4: Landscape atau Portrait
+  // Menampilkan pilihan tanggal tanda tangan (opsional) & orientasi cetak A4: Landscape atau Portrait
   printPDF(opts) {
+    const activeYear = (window.DataStore && window.DataStore.getActiveYear)
+      ? window.DataStore.getActiveYear()
+      : new Date().getFullYear();
+    const months = window.MONTHS || [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
+    const monthOpts = [
+      `<option value="">— Kosong (manual) —</option>`,
+      ...months.map((m, idx) =>
+        `<option value="${idx}" ${String(this._lastSigMonth) === String(idx) ? "selected" : ""}>${this.esc(m)}</option>`
+      )
+    ].join("");
+
     this.openFormModal(
-      "Pilih Orientasi Cetak PDF (A4)",
+      "Pengaturan Cetak PDF (A4)",
       `
-        <p class="modal-desc">Pilih posisi kertas sebelum mencetak dokumen <strong>${this.esc(opts.title || "Laporan")}</strong>:</p>
+        <p class="modal-desc">Atur tanggal &amp; bulan tanda tangan (opsional) serta posisi kertas untuk <strong>${this.esc(opts.title || "Laporan")}</strong>:</p>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:14px;">
+          <div style="font-size:0.82rem;font-weight:700;margin-bottom:8px;color:#0f172a;">
+            Tanggal Tanda Tangan Kepala Sekolah
+          </div>
+          <div style="display:grid;grid-template-columns:80px 1fr 78px;gap:8px;align-items:end;">
+            <div>
+              <label for="sigDayInput" style="display:block;font-size:0.72rem;font-weight:600;color:#475569;margin-bottom:4px;">Tanggal</label>
+              <input type="number" id="sigDayInput" min="1" max="31" placeholder="1-31" value="${this.esc(this._lastSigDay)}" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:0.85rem;">
+            </div>
+            <div>
+              <label for="sigMonthSelect" style="display:block;font-size:0.72rem;font-weight:600;color:#475569;margin-bottom:4px;">Bulan</label>
+              <select id="sigMonthSelect" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:0.85rem;background:#fff;">
+                ${monthOpts}
+              </select>
+            </div>
+            <div>
+              <label for="sigYearDisplay" style="display:block;font-size:0.72rem;font-weight:600;color:#475569;margin-bottom:4px;">Tahun</label>
+              <input type="text" id="sigYearDisplay" value="${this.esc(activeYear)}" readonly style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:0.85rem;background:#e2e8f0;color:#334155;text-align:center;font-weight:700;">
+            </div>
+          </div>
+          <small style="display:block;margin-top:6px;font-size:0.72rem;color:#64748b;">
+            Biarkan tanggal &amp; bulan kosong jika ingin ditulis manual setelah dicetak.
+          </small>
+        </div>
         <div class="orientation-grid">
           <button type="button" class="orient-card" data-orient="landscape">
             <span class="orient-icon orient-land"><i class="fa-regular fa-file-lines"></i></span>
@@ -162,8 +215,14 @@ window.UI = {
         body.querySelectorAll("[data-orient]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const orient = btn.dataset.orient;
+            const rawDay = body.querySelector("#sigDayInput")?.value.trim() || "";
+            const dayNum = rawDay ? Number(rawDay) : NaN;
+            const sigDay = !Number.isNaN(dayNum) && dayNum >= 1 && dayNum <= 31 ? String(dayNum) : "";
+            const sigMonth = body.querySelector("#sigMonthSelect")?.value ?? "";
+            this._lastSigDay = sigDay;
+            this._lastSigMonth = sigMonth;
             this.closeModal("genericModal");
-            this.executePrint(Object.assign({}, opts, { orientation: orient }));
+            this.executePrint(Object.assign({}, opts, { orientation: orient, sigDay, sigMonth }));
           });
         });
       }
