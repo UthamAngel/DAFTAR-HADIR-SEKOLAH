@@ -114,7 +114,14 @@ window.UI = {
     `;
     document.getElementById("printMainTitle").textContent = title || "LAPORAN SEKOLAH";
     document.getElementById("printSubTitle").textContent = subtitle || "";
-    document.getElementById("printBody").innerHTML = tableHtml || "";
+    const printBody = document.getElementById("printBody");
+    printBody.innerHTML = tableHtml || "";
+    // Ganti setiap sel tabel hasil cetak yang bernilai nol ("0") menjadi tanda kurang ("-")
+    printBody.querySelectorAll("td").forEach((td) => {
+      if (td.textContent.trim() === "0") {
+        td.textContent = "-";
+      }
+    });
     document.getElementById("printSignature").innerHTML = `
       <div>${this.esc(desa)}, ${this.getTodayIndonesian()}</div>
       <div>Kepala Sekolah,</div>
