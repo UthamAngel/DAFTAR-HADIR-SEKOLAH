@@ -12,7 +12,7 @@ window.Views.rekapState = {
 window.RekapHelper = {
   getMonthsRange(mode, monthIdx, semester) {
     if (mode === "bulanan") return [Number(monthIdx)];
-    if (mode === "semester") return Number(semester) === 1 ? [0, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11];
+    if (mode === "semester") return Number(semester) === 1 ? [6, 7, 8, 9, 10, 11] : [0, 1, 2, 3, 4, 5];
     return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   },
 
@@ -68,7 +68,7 @@ window.RekapHelper = {
 
   periodLabel(mode, monthIdx, semester, year) {
     if (mode === "bulanan") return `Bulan ${window.MONTHS[monthIdx]} ${year}`;
-    if (mode === "semester") return `Semester ${semester} (${semester === 1 ? "Januari \u2013 Juni" : "Juli \u2013 Desember"}) ${year}`;
+    if (mode === "semester") return `Semester ${semester} (${semester === 1 ? "Juli \u2013 Desember" : "Januari \u2013 Juni"}) ${year}`;
     return `Tahun ${year}`;
   }
 };
@@ -84,6 +84,20 @@ window.Views.rekap = function (container) {
       ? window.RekapHelper.computeGuruRows(yd, st.mode, st.monthIdx, st.semester)
       : window.RekapHelper.computeSiswaRows(yd, st.kelas, st.mode, st.monthIdx, st.semester);
 
+  const showJumlah = st.mode === "semester" || st.mode === "tahunan";
+  const sum = rows.reduce(
+    (acc, r) => {
+      acc.H += r.H;
+      acc.A += r.A;
+      acc.I += r.I;
+      acc.S += r.S;
+      acc.L += r.L;
+      return acc;
+    },
+    { H: 0, A: 0, I: 0, S: 0, L: 0 }
+  );
+  const grandSum = sum.H + sum.A + sum.I + sum.S + sum.L;
+
   const tableHtml = `
     <table class="data-table">
       <thead>
@@ -97,14 +111,16 @@ window.Views.rekap = function (container) {
           <th class="text-center">Izin</th>
           <th class="text-center">Sakit</th>
           <th class="text-center">Libur</th>
+          ${showJumlah ? `<th class="text-center">Jumlah</th>` : ""}
         </tr>
       </thead>
       <tbody>
         ${
           rows.length
             ? rows
-                .map(
-                  (r, i) => `
+                .map((r, i) => {
+                  const rowTot = r.H + r.A + r.I + r.S + r.L;
+                  return `
               <tr>
                 <td class="text-center">${i + 1}</td>
                 <td>${window.UI.esc(r.nama)}</td>
@@ -115,10 +131,22 @@ window.Views.rekap = function (container) {
                 <td class="text-center" style="font-weight:700;color:var(--st-i);">${r.I}</td>
                 <td class="text-center" style="font-weight:700;color:var(--st-s);">${r.S}</td>
                 <td class="text-center" style="font-weight:700;color:var(--st-l);">${r.L}</td>
-              </tr>`
-                )
-                .join("")
-            : `<tr><td colspan="9" class="empty-state">Belum ada data rekap absensi.</td></tr>`
+                ${showJumlah ? `<td class="text-center" style="font-weight:800;">${rowTot}</td>` : ""}
+              </tr>`;
+                })
+                .join("") +
+              (showJumlah
+                ? `<tr style="background:rgba(22,24,44,0.06);font-weight:800;">
+                    <td colspan="4" class="text-center"><strong>JUMLAH</strong></td>
+                    <td class="text-center"><strong>${sum.H}</strong></td>
+                    <td class="text-center"><strong>${sum.A}</strong></td>
+                    <td class="text-center"><strong>${sum.I}</strong></td>
+                    <td class="text-center"><strong>${sum.S}</strong></td>
+                    <td class="text-center"><strong>${sum.L}</strong></td>
+                    <td class="text-center"><strong>${grandSum}</strong></td>
+                   </tr>`
+                : "")
+            : `<tr><td colspan="${showJumlah ? 10 : 9}" class="empty-state">Belum ada data rekap absensi.</td></tr>`
         }
       </tbody>
     </table>
@@ -163,8 +191,8 @@ window.Views.rekap = function (container) {
         ${
           st.mode === "semester"
             ? `<select id="rekapSemSelect" style="padding:8px 12px;border-radius:999px;border:1px solid var(--border);font:inherit;font-weight:700;">
-                <option value="1" ${st.semester === 1 ? "selected" : ""}>Semester 1</option>
-                <option value="2" ${st.semester === 2 ? "selected" : ""}>Semester 2</option>
+                <option value="1" ${st.semester === 1 ? "selected" : ""}>Semester 1 (Juli - Desember)</option>
+                <option value="2" ${st.semester === 2 ? "selected" : ""}>Semester 2 (Januari - Juni)</option>
                </select>`
             : ""
         }
