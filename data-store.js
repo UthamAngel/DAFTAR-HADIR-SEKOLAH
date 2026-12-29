@@ -110,11 +110,15 @@ window.DataStore = {
       const src = raw && raw.byYear && raw.byYear[k] ? raw.byYear[k] : {};
       st.byYear[k] = Object.assign(createEmptyYearData(), src);
     });
+    st.years.forEach((y) => {
+      this.dedupeYearData(st.byYear[String(y)]);
+    });
     st.lulusList = Array.isArray(raw && raw.lulusList) ? raw.lulusList : [];
     return st;
   },
 
   save() {
+    this.dedupeYearData(this.getYearData());
     localStorage.setItem(window.STORAGE_KEY, JSON.stringify(this.state));
     window.FirebaseDB.save(this.state);
   },
@@ -282,6 +286,73 @@ window.DataStore = {
     const arr = yd.monthSnapshots[mk][listName];
     if (!Array.isArray(arr)) return;
     yd.monthSnapshots[mk][listName] = arr.filter((x) => x.id !== id);
+  },
+
+  // Hapus duplikat otomatis (jika ada ID, NIP/NIS, atau Nama yang sama, pertahankan yang paling baru)
+  dedupeList(arr, type) {
+    if (!Array.isArray(arr) || !arr.length) return [];
+    const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const cleanCode = (s) => {
+      const t = String(s || "").trim().toLowerCase().replace(/\s+/g, "");
+      return t === "-" ? "" : t;
+    };
+
+    const byId = new Set();
+    const byCode = new Set();
+    const byName = new Set();
+    const resultReversed = [];
+
+    // Jalan dari belakang ke depan agar data terbaru selalu dipertahankan dan yang lama otomatis terhapus
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const item = arr[i];
+      if (!item) continue;
+      const idKey = item.id ? String(item.id).trim() : "";
+      const codeVal = type === "siswa" ? cleanCode(item.nis) : cleanCode(item.nip);
+      const nameVal = norm(item.nama);
+
+      if (idKey && byId.has(idKey)) continue;
+      if (codeVal && byCode.has(codeVal)) continue;
+      if (nameVal && byName.has(nameVal)) continue;
+
+      if (idKey) byId.add(idKey);
+      if (codeVal) byCode.add(codeVal);
+      if (nameVal) byName.add(nameVal);
+      resultReversed.push(item);
+    }
+    return resultReversed.reverse();
+  },
+
+  dedupeYearData(yd) {
+    if (!yd) return yd;
+    yd.kepalaSekolah = this.dedupeList(yd.kepalaSekolah || [], "guru");
+    yd.guru = this.dedupeList(yd.guru || [], "guru");
+    yd.tendik = this.dedupeList(yd.tendik || [], "tendik");
+    yd.siswa = this.dedupeList(yd.siswa || [], "siswa");
+    if (yd.monthSnapshots && typeof yd.monthSnapshots === "object") {
+      Object.keys(yd.monthSnapshots).forEach((mk) => {
+        const snap = yd.monthSnapshots[mk];
+        if (!snap) return;
+        snap.guru = this.dedupeList(snap.guru || [], "guru");
+        snap.tendik = this.dedupeList(snap.tendik || [], "tendik");
+        snap.siswa = this.dedupeList(snap.siswa || [], "siswa");
+      });
+    }
+    return yd;
+  },
+
+  // Masukkan/timpa item berdasarkan ID, NIP/NIS, atau Nama (yang lama otomatis terganti)
+  upsertList(arr, newItems, type, year, monthIdx) {
+    const combined = [...(arr || []), ...(newItems || [])];
+    const cleaned = this.dedupeList(combined, type);
+    const yd = this.getYearData(year);
+    const mk = String(monthIdx);
+    if (yd.monthSnapshots && yd.monthSnapshots[mk] && Array.isArray(yd.monthSnapshots[mk][type])) {
+      yd.monthSnapshots[mk][type] = this.dedupeList(
+        [...yd.monthSnapshots[mk][type], ...(newItems || [])],
+        type
+      );
+    }
+    return cleaned;
   },
 
   // Pengurutan Guru:

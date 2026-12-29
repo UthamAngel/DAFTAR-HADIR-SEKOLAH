@@ -216,7 +216,7 @@ function openMassAddModal(type, yd, rootContainer, defaultKelas = "VII.A") {
         }
         window.DataStore.save();
         window.UI.closeModal("genericModal");
-        window.UI.toast(`${added} data berhasil ditambahkan secara massal.`, "success");
+        window.UI.toast(`${added} data berhasil diproses (nama/ID yang sama otomatis mengganti yang lama).`, "success");
         window.Views.identitas(rootContainer);
       });
     }
@@ -344,14 +344,13 @@ function openImportExcelModal(type, yd, rootContainer, defaultKelas = "VII.A") {
         window.DataStore.freezePriorMonths(activeM);
         const activeY = window.DataStore.getActiveYear();
         parsedItems.forEach((x) => { x.masukBulan = activeM; x.createdYear = activeY; });
-        if (type === "guru") yd.guru.push(...parsedItems);
-        else if (type === "tendik") yd.tendik.push(...parsedItems);
-        else yd.siswa.push(...parsedItems);
-        parsedItems.forEach((rec) => window.DataStore.syncSnapshotRecord(type, rec, activeY, activeM));
+        if (type === "guru") yd.guru = window.DataStore.upsertList(yd.guru, parsedItems, "guru", activeY, activeM);
+        else if (type === "tendik") yd.tendik = window.DataStore.upsertList(yd.tendik, parsedItems, "tendik", activeY, activeM);
+        else yd.siswa = window.DataStore.upsertList(yd.siswa, parsedItems, "siswa", activeY, activeM);
 
         window.DataStore.save();
         window.UI.closeModal("genericModal");
-        window.UI.toast(`${parsedItems.length} data ${label} berhasil diimport dari Excel.`, "success");
+        window.UI.toast(`${parsedItems.length} data ${label} berhasil diimport (data yang sama otomatis mengganti yang lama).`, "success");
         window.Views.identitas(rootContainer);
       });
     }
