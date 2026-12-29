@@ -1506,3 +1506,21 @@ table.rekap-sem-table .pct-col {
     print-color-adjust: exact;
   }
 }
+
+
+/* ===== Update v17: Rekap Tahunan dengan Semester 1 & 2 + % Hadir ===== */
+table.rekap-thn-table th,
+table.rekap-thn-table td {
+  padding: 6px 5px !important;
+  font-size: 0.78rem;
+}
+
+@media print {
+  table.rekap-thn-table {
+    font-size: 7.4pt !important;
+  }
+  table.rekap-thn-table th,
+  table.rekap-thn-table td {
+    padding: 3px 2.5px !important;
+  }
+}

@@ -299,6 +299,128 @@ function buildStandardTableHtml(rows, isGuru) {
   `;
 }
 
+function buildTahunanTableHtml(rows, isGuru) {
+  const sem1Months = [6, 7, 8, 9, 10, 11]; // Juli - Desember
+  const sem2Months = [0, 1, 2, 3, 4, 5];   // Januari - Juni
+
+  const sumMonths = (byMonth, monthsArr) => {
+    const t = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+    monthsArr.forEach((m) => {
+      const mc = (byMonth && byMonth[m]) || { H: 0, A: 0, I: 0, S: 0, L: 0 };
+      t.H += mc.H; t.A += mc.A; t.I += mc.I; t.S += mc.S; t.L += mc.L;
+    });
+    return t;
+  };
+
+  const sumS1 = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+  const sumS2 = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+  const grand = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+
+  const mapped = rows.map((r) => {
+    const s1 = sumMonths(r.byMonth, sem1Months);
+    const s2 = sumMonths(r.byMonth, sem2Months);
+    const s1Pct = window.RekapHelper.calcPersen(s1.H, s1.A, s1.I, s1.S);
+    const s2Pct = window.RekapHelper.calcPersen(s2.H, s2.A, s2.I, s2.S);
+
+    sumS1.H += s1.H; sumS1.A += s1.A; sumS1.I += s1.I; sumS1.S += s1.S; sumS1.L += s1.L;
+    sumS2.H += s2.H; sumS2.A += s2.A; sumS2.I += s2.I; sumS2.S += s2.S; sumS2.L += s2.L;
+    grand.H += r.H;  grand.A += r.A;  grand.I += r.I;  grand.S += r.S;  grand.L += r.L;
+
+    return { r, s1, s2, s1Pct, s2Pct };
+  });
+
+  const sumS1Pct = window.RekapHelper.calcPersen(sumS1.H, sumS1.A, sumS1.I, sumS1.S);
+  const sumS2Pct = window.RekapHelper.calcPersen(sumS2.H, sumS2.A, sumS2.I, sumS2.S);
+  const grandPct = window.RekapHelper.calcPersen(grand.H, grand.A, grand.I, grand.S);
+  const totalCols = 21;
+
+  const bodyRows = mapped.length
+    ? mapped
+        .map(({ r, s1, s2, s1Pct, s2Pct }, i) => `
+          <tr>
+            <td class="text-center">${i + 1}</td>
+            <td class="print-att-name">${window.UI.esc(r.nama)}</td>
+            <td class="text-center">${window.UI.esc(isGuru ? r.nip : r.nis)}</td>
+            <td class="text-center">${s1.H}</td>
+            <td class="text-center">${s1.A}</td>
+            <td class="text-center">${s1.I}</td>
+            <td class="text-center">${s1.S}</td>
+            <td class="text-center">${s1.L}</td>
+            <td class="text-center pct-col"><strong>${window.RekapHelper.fmtPersen(s1Pct)}</strong></td>
+            <td class="text-center">${s2.H}</td>
+            <td class="text-center">${s2.A}</td>
+            <td class="text-center">${s2.I}</td>
+            <td class="text-center">${s2.S}</td>
+            <td class="text-center">${s2.L}</td>
+            <td class="text-center pct-col"><strong>${window.RekapHelper.fmtPersen(s2Pct)}</strong></td>
+            <td class="text-center tot-col"><strong>${r.H}</strong></td>
+            <td class="text-center tot-col"><strong>${r.A}</strong></td>
+            <td class="text-center tot-col"><strong>${r.I}</strong></td>
+            <td class="text-center tot-col"><strong>${r.S}</strong></td>
+            <td class="text-center tot-col"><strong>${r.L}</strong></td>
+            <td class="text-center pct-col"><strong>${window.RekapHelper.fmtPersen(r.persen)}</strong></td>
+          </tr>`)
+        .join("") +
+      `<tr class="rekap-sum-row">
+        <td colspan="3" class="text-center"><strong>JUMLAH</strong></td>
+        <td class="text-center"><strong>${sumS1.H}</strong></td>
+        <td class="text-center"><strong>${sumS1.A}</strong></td>
+        <td class="text-center"><strong>${sumS1.I}</strong></td>
+        <td class="text-center"><strong>${sumS1.S}</strong></td>
+        <td class="text-center"><strong>${sumS1.L}</strong></td>
+        <td class="text-center"><strong>${window.RekapHelper.fmtPersen(sumS1Pct)}</strong></td>
+        <td class="text-center"><strong>${sumS2.H}</strong></td>
+        <td class="text-center"><strong>${sumS2.A}</strong></td>
+        <td class="text-center"><strong>${sumS2.I}</strong></td>
+        <td class="text-center"><strong>${sumS2.S}</strong></td>
+        <td class="text-center"><strong>${sumS2.L}</strong></td>
+        <td class="text-center"><strong>${window.RekapHelper.fmtPersen(sumS2Pct)}</strong></td>
+        <td class="text-center"><strong>${grand.H}</strong></td>
+        <td class="text-center"><strong>${grand.A}</strong></td>
+        <td class="text-center"><strong>${grand.I}</strong></td>
+        <td class="text-center"><strong>${grand.S}</strong></td>
+        <td class="text-center"><strong>${grand.L}</strong></td>
+        <td class="text-center"><strong>${window.RekapHelper.fmtPersen(grandPct)}</strong></td>
+      </tr>`
+    : `<tr><td colspan="${totalCols}" class="empty-state">Belum ada data rekap absensi.</td></tr>`;
+
+  return `
+    <table class="data-table rekap-sem-table rekap-thn-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="text-center">No</th>
+          <th rowspan="2" class="print-att-name-th">${isGuru ? "Nama Guru / Tendik" : "Nama Siswa"}</th>
+          <th rowspan="2" class="text-center">${isGuru ? "NIP" : "NIS"}</th>
+          <th colspan="6" class="text-center">Semester 1 (Juli &ndash; Desember)</th>
+          <th colspan="6" class="text-center">Semester 2 (Januari &ndash; Juni)</th>
+          <th colspan="5" class="text-center">Jumlah Tahunan</th>
+          <th rowspan="2" class="text-center">% Hadir</th>
+        </tr>
+        <tr>
+          <th class="text-center">H</th>
+          <th class="text-center">A</th>
+          <th class="text-center">I</th>
+          <th class="text-center">S</th>
+          <th class="text-center">L</th>
+          <th class="text-center">%</th>
+          <th class="text-center">H</th>
+          <th class="text-center">A</th>
+          <th class="text-center">I</th>
+          <th class="text-center">S</th>
+          <th class="text-center">L</th>
+          <th class="text-center">%</th>
+          <th class="text-center">H</th>
+          <th class="text-center">A</th>
+          <th class="text-center">I</th>
+          <th class="text-center">S</th>
+          <th class="text-center">L</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+  `;
+}
+
 window.Views.rekap = function (container) {
   const st = window.Views.rekapState;
   const year = window.DataStore.getActiveYear();
@@ -318,7 +440,9 @@ window.Views.rekap = function (container) {
   const tableHtml =
     st.mode === "semester"
       ? buildSemesterTableHtml(rows, months, isGuru)
-      : buildStandardTableHtml(rows, isGuru);
+      : st.mode === "tahunan"
+        ? buildTahunanTableHtml(rows, isGuru)
+        : buildStandardTableHtml(rows, isGuru);
 
   const noteHtml = `<p class="panel-sub" style="margin-top:10px;"><em>Catatan: Persentase kehadiran dihitung dari hari efektif (H &divide; (H+A+I+S) &times; 100%) tanpa memasukkan hari Minggu dan libur nasional.</em></p>`;
 
