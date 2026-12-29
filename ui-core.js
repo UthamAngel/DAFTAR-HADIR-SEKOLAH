@@ -122,8 +122,11 @@ window.UI = {
         td.textContent = "-";
       }
     });
+    const activeYear = (window.DataStore && window.DataStore.getActiveYear)
+      ? window.DataStore.getActiveYear()
+      : new Date().getFullYear();
     document.getElementById("printSignature").innerHTML = `
-      <div>${this.esc(desa)}, ${this.getTodayIndonesian()}</div>
+      <div>${this.esc(desa)}, ........................ ${this.esc(activeYear)}</div>
       <div>Kepala Sekolah,</div>
       <div class="sig-space"></div>
       <div class="sig-name">${this.esc(ks.nama || "")}</div>
