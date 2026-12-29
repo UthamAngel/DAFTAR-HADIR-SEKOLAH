@@ -249,10 +249,16 @@ window.DataStore = {
       };
     }
     const m = Number(monthIdx);
+    const y = Number(year);
+    const allow = (x) => {
+      if (x.createdYear !== undefined && Number(x.createdYear) > y) return false;
+      if (x.masukBulan !== undefined && Number(x.masukBulan) > m) return false;
+      return true;
+    };
     return {
-      guru: (yd.guru || []).filter((g) => !g.mutasi && (g.masukBulan || 0) <= m),
-      tendik: (yd.tendik || []).filter((t) => !t.mutasi && (t.masukBulan || 0) <= m),
-      siswa: (yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus" && (s.masukBulan || 0) <= m)
+      guru: (yd.guru || []).filter((g) => !g.mutasi && allow(g)),
+      tendik: (yd.tendik || []).filter((t) => !t.mutasi && allow(t)),
+      siswa: (yd.siswa || []).filter((s) => !s.mutasi && s.statusAkhir !== "Lulus" && allow(s))
     };
   },
 

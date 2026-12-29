@@ -61,10 +61,13 @@ window.Views.absensi = function (container) {
           <h2 class="panel-title" style="font-size:1.1rem;"><i class="fa-solid fa-clipboard-user"></i> Daftar Absensi ${window.MONTHS[st.monthIdx]} ${year}</h2>
           <p class="panel-sub">Ketik manual huruf <strong>H, A, I, S, L</strong> (otomatis kapital). Hari Minggu &amp; Libur Nasional otomatis terisi <strong>L</strong>.</p>
         </div>
-        <div class="form-actions" style="margin:0;">
+        <div class="form-actions" style="margin:0;align-items:center;">
           <select id="absMonthSelect" aria-label="Pilih Bulan" style="padding:7px 10px;border-radius:10px;border:1px solid var(--border);font:inherit;font-size:0.84rem;font-weight:700;">
             ${window.MONTHS.map((m, i) => `<option value="${i}" ${i === st.monthIdx ? "selected" : ""}>${m}</option>`).join("")}
           </select>
+          <button class="btn-primary btn-sm" id="btnPrintAbsensi">
+            <i class="fa-solid fa-file-pdf"></i> Cetak PDF A4
+          </button>
         </div>
       </div>
 
@@ -149,6 +152,7 @@ window.Views.absensi = function (container) {
 
   if (!rows.length) {
     wrap.innerHTML = `<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>Belum ada nama pada daftar ini. Silakan isi terlebih dahulu di menu <strong>Identitas</strong>.</div>`;
+    container.querySelector("#btnPrintAbsensi")?.addEventListener("click", () => window.UI.toast("Belum ada data untuk dicetak pada bulan ini.", "info"));
     return;
   }
 
@@ -318,6 +322,76 @@ window.Views.absensi = function (container) {
         e.preventDefault();
         moveFocus(r, c, "up");
       }
+    });
+  });
+
+  // Tombol Cetak PDF A4 Daftar Absensi sesuai format tabel + jumlah H, A, I, S, L
+  container.querySelector("#btnPrintAbsensi")?.addEventListener("click", () => {
+    const pDays = dayMeta
+      .map((dm) => `<th class="text-center ${dm.isAutoLibur ? "print-col-libur" : ""}">${dm.d}</th>`)
+      .join("");
+
+    const pRows = rows
+      .map((r, idx) => {
+        const recKey = keyPrefix + r.id;
+        const rec = storeMap[recKey] || {};
+        const cnt = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+        const pCells = dayMeta
+          .map((dm) => {
+            const val = dm.isAutoLibur ? "L" : (rec[String(dm.d)] || "");
+            if (cnt[val] !== undefined) cnt[val] += 1;
+            return `<td class="text-center ${dm.isAutoLibur ? "print-col-libur" : ""}">${val}</td>`;
+          })
+          .join("");
+        return `
+          <tr>
+            <td class="text-center">${idx + 1}</td>
+            <td class="print-att-name">${window.UI.esc(r.nama)}</td>
+            ${pCells}
+            <td class="text-center print-cnt-col">${cnt.H}</td>
+            <td class="text-center print-cnt-col">${cnt.A}</td>
+            <td class="text-center print-cnt-col">${cnt.I}</td>
+            <td class="text-center print-cnt-col">${cnt.S}</td>
+            <td class="text-center print-cnt-col">${cnt.L}</td>
+          </tr>`;
+      })
+      .join("");
+
+    const holFooter = holidayNotes.length
+      ? `<div style="margin-top:6px;font-size:7.5pt;"><strong>Keterangan Libur Nasional:</strong> ${holidayNotes.map((n) => window.UI.esc(n)).join(" • ")}</div>`
+      : "";
+
+    const printTable = `
+      <table class="print-att-table">
+        <thead>
+          <tr>
+            <th rowspan="2" class="text-center" style="width:20px;">No</th>
+            <th rowspan="2" style="width:140px;">${st.subTab === "guru" ? "Nama Guru / Tendik" : "Nama Siswa"}</th>
+            <th colspan="${days}" class="text-center">Tanggal (${window.MONTHS[st.monthIdx]} ${year})</th>
+            <th colspan="5" class="text-center">Jumlah</th>
+          </tr>
+          <tr>
+            ${pDays}
+            <th class="text-center print-cnt-col">H</th>
+            <th class="text-center print-cnt-col">A</th>
+            <th class="text-center print-cnt-col">I</th>
+            <th class="text-center print-cnt-col">S</th>
+            <th class="text-center print-cnt-col">L</th>
+          </tr>
+        </thead>
+        <tbody>${pRows}</tbody>
+      </table>
+      ${holFooter}
+    `;
+
+    const title = st.subTab === "guru"
+      ? "DAFTAR ABSENSI GURU DAN TENAGA KEPENDIDIKAN"
+      : `DAFTAR ABSENSI SISWA KELAS ${st.kelas}`;
+
+    window.UI.printPDF({
+      title,
+      subtitle: `Bulan : ${window.MONTHS[st.monthIdx]} ${year}`,
+      tableHtml: printTable
     });
   });
 };

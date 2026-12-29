@@ -1384,3 +1384,49 @@ table.att-table-fit .att-td-day {
   font-size: 0.78rem;
   line-height: 1.45;
 }
+
+
+/* ===== Update v9: Format Cetak PDF A4 Daftar Absensi + H/A/I/S/L ===== */
+@media print {
+  table.print-att-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 7pt;
+  }
+
+  table.print-att-table th,
+  table.print-att-table td {
+    border: 1px solid #000 !important;
+    padding: 2.5px 1px !important;
+    text-align: center;
+    line-height: 1.15;
+  }
+
+  table.print-att-table td.print-att-name {
+    text-align: left !important;
+    padding-left: 4px !important;
+    padding-right: 3px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  table.print-att-table th.print-col-libur,
+  table.print-att-table td.print-col-libur {
+    background: #ffe4e6 !important;
+    color: #9f1239 !important;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  table.print-att-table .print-cnt-col {
+    width: 20px;
+    font-weight: 700;
+    background: #f8fafc !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
