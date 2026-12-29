@@ -1173,3 +1173,83 @@ table.data-table tbody tr:hover {
     print-color-adjust: exact;
   }
 }
+
+
+/* ===== Update v6: Grafik Batang Vertikal Rekap Absen (Data Umum) ===== */
+.rekap-vbar-wrap {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 12px 10px;
+}
+
+.rekap-vbar-stage {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  height: 220px;
+  padding: 18px 6px 0;
+  border-bottom: 2px solid var(--ink);
+  background: linear-gradient(180deg, rgba(22, 24, 44, 0.015), rgba(22, 24, 44, 0.04));
+  border-radius: 10px 10px 0 0;
+}
+
+.rekap-vbar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+
+.rekap-vbar-val {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.15;
+  margin-bottom: 5px;
+  color: var(--ink);
+}
+
+.rekap-vbar-val small {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.rekap-vbar-bar {
+  width: 72%;
+  max-width: 56px;
+  border-radius: 8px 8px 0 0;
+  transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.rekap-vbar-lbl {
+  margin-top: 6px;
+  padding-bottom: 2px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+}
+
+@media print {
+  .rekap-vbar-wrap {
+    border: 1px solid #000;
+    page-break-inside: avoid;
+  }
+  .rekap-vbar-stage {
+    height: 220px;
+    background: #fafafa !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .rekap-vbar-bar {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

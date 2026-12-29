@@ -1,4 +1,4 @@
-// Kategori: Data Umum (Identitas Sekolah) + Grafik Rekap Absen di sampingnya
+// Kategori: Data Umum (Identitas Sekolah) + Grafik Batang Rekap Absen & Cetak PDF A4
 window.Views = window.Views || {};
 
 window.Views.dataUmumState = {
@@ -32,6 +32,28 @@ function computeSummaryTotals(yd, chartTab, monthIdx) {
     });
   }
   return totals;
+}
+
+function buildRekapVBarHtml(chartItems, grandTotal, maxVal) {
+  return `
+    <div class="rekap-vbar-wrap">
+      <div class="rekap-vbar-stage">
+        ${chartItems
+          .map((it) => {
+            const pct = grandTotal ? Math.round((it.val / grandTotal) * 100) : 0;
+            const hPct = it.val > 0 ? Math.max(8, Math.round((it.val / maxVal) * 100)) : 2;
+            return `
+              <div class="rekap-vbar-col">
+                <div class="rekap-vbar-val">${it.val}<br><small>(${pct}%)</small></div>
+                <div class="rekap-vbar-bar" style="height:${hPct}%;background:${it.color};"></div>
+                <div class="rekap-vbar-lbl">${it.label}</div>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+  `;
 }
 
 window.Views.dataUmum = function (container) {
@@ -70,6 +92,8 @@ window.Views.dataUmum = function (container) {
     { key: "L", label: "Libur", val: totals.L, color: "var(--st-l)" }
   ];
 
+  const vbarHtml = buildRekapVBarHtml(chartItems, grandTotal, maxVal);
+
   container.innerHTML = `
     <div class="umum-layout">
       <div class="panel" style="margin-bottom:0;">
@@ -104,35 +128,20 @@ window.Views.dataUmum = function (container) {
       <div class="panel chart-card" style="margin-bottom:0;">
         <div class="panel-head" style="margin-bottom:12px;">
           <div>
-            <h2 class="panel-title" style="font-size:1.08rem;"><i class="fa-solid fa-chart-simple"></i> Grafik Rekap Absen</h2>
+            <h2 class="panel-title" style="font-size:1.08rem;"><i class="fa-solid fa-chart-column"></i> Grafik Rekap Absen</h2>
             <p class="panel-sub">${window.MONTHS[st.monthIdx]} ${year} &bull; Total tercatat: <strong>${grandTotal}</strong></p>
           </div>
+          <button class="btn-primary btn-sm" id="btnPrintGrafikRekap">
+            <i class="fa-solid fa-file-pdf"></i> Cetak PDF A4
+          </button>
         </div>
 
-        <div class="toggle-group" id="umumChartToggle" style="margin-bottom:16px;">
+        <div class="toggle-group" id="umumChartToggle" style="margin-bottom:14px;">
           <button type="button" class="toggle-btn ${st.chartTab === "guru" ? "active" : ""}" data-tab="guru">Guru & Tendik</button>
           <button type="button" class="toggle-btn ${st.chartTab === "siswa" ? "active" : ""}" data-tab="siswa">Siswa</button>
         </div>
 
-        <div class="chart-bars">
-          ${chartItems
-            .map((it) => {
-              const pct = grandTotal ? Math.round((it.val / grandTotal) * 100) : 0;
-              const widthPct = it.val ? Math.max(6, Math.round((it.val / maxVal) * 100)) : 0;
-              return `
-                <div class="chart-row">
-                  <div class="chart-row-head">
-                    <span class="chart-label"><span class="chart-dot" style="background:${it.color};"></span>${it.label}</span>
-                    <span class="chart-val">${it.val} <small>(${pct}%)</small></span>
-                  </div>
-                  <div class="chart-track">
-                    <div class="chart-fill" style="width:${widthPct}%;background:${it.color};"></div>
-                  </div>
-                </div>
-              `;
-            })
-            .join("")}
-        </div>
+        ${vbarHtml}
       </div>
     </div>
   `;
@@ -141,6 +150,40 @@ window.Views.dataUmum = function (container) {
     b.addEventListener("click", () => {
       st.chartTab = b.dataset.tab;
       window.Views.dataUmum(container);
+    });
+  });
+
+  container.querySelector("#btnPrintGrafikRekap")?.addEventListener("click", () => {
+    const grpLabel = st.chartTab === "guru" ? "GURU DAN TENAGA KEPENDIDIKAN" : "SISWA";
+    const summaryTable = `
+      <table style="margin-top:14px;">
+        <thead>
+          <tr>
+            <th>Kategori</th>
+            <th class="text-center">Jumlah</th>
+            <th class="text-center">Persentase</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${chartItems
+            .map((it) => {
+              const pct = grandTotal ? Math.round((it.val / grandTotal) * 100) : 0;
+              return `<tr><td><strong>${it.label}</strong></td><td class="text-center">${it.val}</td><td class="text-center">${pct}%</td></tr>`;
+            })
+            .join("")}
+          <tr>
+            <td><strong>Total Tercatat</strong></td>
+            <td class="text-center"><strong>${grandTotal}</strong></td>
+            <td class="text-center"><strong>${grandTotal ? "100%" : "-"}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+
+    window.UI.printPDF({
+      title: `GRAFIK REKAPITULASI ABSENSI ${grpLabel}`,
+      subtitle: `Periode : ${window.MONTHS[st.monthIdx]} ${year}`,
+      tableHtml: vbarHtml + summaryTable
     });
   });
 
