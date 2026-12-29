@@ -1458,3 +1458,51 @@ table.att-table-fit .att-td-day {
     padding-right: 2px !important;
   }
 }
+
+
+/* ===== Update v16: Rekap Semester per Bulan + Persentase Kehadiran ===== */
+.rekap-sum-row td {
+  background: rgba(22, 24, 44, 0.06);
+  font-weight: 800;
+}
+
+table.rekap-sem-table th,
+table.rekap-sem-table td {
+  padding: 5px 3px !important;
+  font-size: 0.72rem;
+  border-right: 1px solid #e5e7eb;
+}
+
+table.rekap-sem-table .tot-col,
+table.rekap-sem-table .pct-col {
+  background: rgba(0, 20, 255, 0.045);
+}
+
+@media print {
+  table.rekap-sem-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 6.4pt !important;
+  }
+
+  table.rekap-sem-table th,
+  table.rekap-sem-table td {
+    padding: 2.5px 1.5px !important;
+    border: 1px solid #000 !important;
+    text-align: center;
+  }
+
+  table.rekap-sem-table th.print-att-name-th,
+  table.rekap-sem-table td.print-att-name {
+    text-align: left !important;
+    white-space: nowrap !important;
+    padding-left: 4px !important;
+    padding-right: 5px !important;
+  }
+
+  .rekap-sum-row td {
+    background: #eef2ff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

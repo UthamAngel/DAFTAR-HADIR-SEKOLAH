@@ -1,11 +1,14 @@
-// Kategori: Rekap Absen (otomatis terhitung dari Daftar Absensi + Cetak PDF A4 Landscape)
+// Kategori: Rekap Absen (otomatis dari Daftar Absensi)
+// - Semester 1: Juli - Desember | Semester 2: Januari - Juni
+// - Menampilkan nama bulan & jumlah H, A, I, S, L per bulan pada Semester 1 & 2
+// - Persentase Kehadiran = H / (H + A + I + S) * 100% (TIDAK menghitung hari Minggu & Libur)
 window.Views = window.Views || {};
 
 window.Views.rekapState = {
   subTab: "guru",
   mode: "bulanan", // bulanan | semester | tahunan
   monthIdx: new Date().getMonth(),
-  semester: 1,     // 1 (Jan-Jun) atau 2 (Jul-Des)
+  semester: 1,     // 1 (Juli - Desember) atau 2 (Januari - Juni)
   kelas: "VII.A"
 };
 
@@ -16,15 +19,49 @@ window.RekapHelper = {
     return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   },
 
+  // Hitung H, A, I, S, L untuk 1 bulan (mengecualikan Minggu & Libur dari hari efektif persentase)
+  tallySingleMonth(storeMap, key, year, monthIdx) {
+    const res = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+    const rec = storeMap[key] || {};
+    const days = window.DataStore.getDaysInMonth(year, monthIdx);
+
+    for (let d = 1; d <= days; d++) {
+      const isSun = window.DataStore.isSunday(year, monthIdx, d);
+      const isHol = Boolean(window.NationalHolidays && window.NationalHolidays.getHolidayName(year, monthIdx, d));
+      if (isSun || isHol) {
+        res.L += 1;
+        continue;
+      }
+      const v = rec[String(d)];
+      if (v && res[v] !== undefined) res[v] += 1;
+    }
+    return res;
+  },
+
   tally(storeMap, monthsArr, keyBuilder) {
+    const year = window.DataStore.getActiveYear();
     const res = { H: 0, A: 0, I: 0, S: 0, L: 0 };
     monthsArr.forEach((m) => {
-      const rec = storeMap[keyBuilder(m)] || {};
-      Object.values(rec).forEach((v) => {
-        if (res[v] !== undefined) res[v] += 1;
-      });
+      const mc = this.tallySingleMonth(storeMap, keyBuilder(m), year, m);
+      res.H += mc.H;
+      res.A += mc.A;
+      res.I += mc.I;
+      res.S += mc.S;
+      res.L += mc.L;
     });
     return res;
+  },
+
+  // Persentase kehadiran TANPA hari Minggu dan Libur (H / (H+A+I+S))
+  calcPersen(H, A, I, S) {
+    const efektif = Number(H) + Number(A) + Number(I) + Number(S);
+    if (efektif <= 0) return null;
+    return Math.round((Number(H) / efektif) * 1000) / 10; // 1 desimal
+  },
+
+  fmtPersen(val) {
+    if (val === null || val === undefined) return "-";
+    return String(val).replace(".", ",") + "%";
   },
 
   computeGuruRows(yd, mode, monthIdx, semester) {
@@ -44,8 +81,15 @@ window.RekapHelper = {
       ...tendik.map((t) => ({ id: t.id, nama: t.nama, nip: t.nip || "-", kategori: `Tendik ${t.jabatan}` }))
     ];
     return people.map((p) => {
-      const counts = this.tally(yd.absenGuru, months, (m) => `${m}-${p.id}`);
-      return Object.assign({}, p, counts);
+      const byMonth = {};
+      const total = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+      months.forEach((m) => {
+        const mc = this.tallySingleMonth(yd.absenGuru, `${m}-${p.id}`, year, m);
+        byMonth[m] = mc;
+        total.H += mc.H; total.A += mc.A; total.I += mc.I; total.S += mc.S; total.L += mc.L;
+      });
+      const persen = this.calcPersen(total.H, total.A, total.I, total.S);
+      return Object.assign({}, p, total, { byMonth, persen });
     });
   },
 
@@ -61,8 +105,15 @@ window.RekapHelper = {
     });
     const list = window.DataStore.sortSiswa(window.DataStore.dedupeList(Array.from(sMap.values()), "siswa"));
     return list.map((s) => {
-      const counts = this.tally(yd.absenSiswa, months, (m) => `${m}-${kelas}-${s.id}`);
-      return { id: s.id, nama: s.nama, nis: s.nis || "-", kelas: s.kelas, ...counts };
+      const byMonth = {};
+      const total = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+      months.forEach((m) => {
+        const mc = this.tallySingleMonth(yd.absenSiswa, `${m}-${kelas}-${s.id}`, year, m);
+        byMonth[m] = mc;
+        total.H += mc.H; total.A += mc.A; total.I += mc.I; total.S += mc.S; total.L += mc.L;
+      });
+      const persen = this.calcPersen(total.H, total.A, total.I, total.S);
+      return { id: s.id, nama: s.nama, nis: s.nis || "-", kelas: s.kelas, ...total, byMonth, persen };
     });
   },
 
@@ -73,6 +124,181 @@ window.RekapHelper = {
   }
 };
 
+function buildSemesterTableHtml(rows, months, isGuru) {
+  const sumByMonth = {};
+  months.forEach((m) => { sumByMonth[m] = { H: 0, A: 0, I: 0, S: 0, L: 0 }; });
+  const grand = { H: 0, A: 0, I: 0, S: 0, L: 0 };
+
+  rows.forEach((r) => {
+    months.forEach((m) => {
+      const mc = (r.byMonth && r.byMonth[m]) || { H: 0, A: 0, I: 0, S: 0, L: 0 };
+      sumByMonth[m].H += mc.H;
+      sumByMonth[m].A += mc.A;
+      sumByMonth[m].I += mc.I;
+      sumByMonth[m].S += mc.S;
+      sumByMonth[m].L += mc.L;
+    });
+    grand.H += r.H; grand.A += r.A; grand.I += r.I; grand.S += r.S; grand.L += r.L;
+  });
+
+  const grandPersen = window.RekapHelper.calcPersen(grand.H, grand.A, grand.I, grand.S);
+  const totalCols = 3 + months.length * 5 + 6;
+
+  const monthHeaders = months
+    .map((m) => `<th colspan="5" class="text-center">${window.MONTHS[m]}</th>`)
+    .join("");
+  const subHeaders = months
+    .map(() => `
+      <th class="text-center sub-h">H</th>
+      <th class="text-center sub-a">A</th>
+      <th class="text-center sub-i">I</th>
+      <th class="text-center sub-s">S</th>
+      <th class="text-center sub-l">L</th>`)
+    .join("");
+
+  const bodyRows = rows.length
+    ? rows
+        .map((r, i) => {
+          const mCells = months
+            .map((m) => {
+              const mc = (r.byMonth && r.byMonth[m]) || { H: 0, A: 0, I: 0, S: 0, L: 0 };
+              return `
+                <td class="text-center">${mc.H}</td>
+                <td class="text-center">${mc.A}</td>
+                <td class="text-center">${mc.I}</td>
+                <td class="text-center">${mc.S}</td>
+                <td class="text-center">${mc.L}</td>`;
+            })
+            .join("");
+          return `
+            <tr>
+              <td class="text-center">${i + 1}</td>
+              <td class="print-att-name">${window.UI.esc(r.nama)}</td>
+              <td class="text-center">${window.UI.esc(isGuru ? r.nip : r.nis)}</td>
+              ${mCells}
+              <td class="text-center tot-col"><strong>${r.H}</strong></td>
+              <td class="text-center tot-col"><strong>${r.A}</strong></td>
+              <td class="text-center tot-col"><strong>${r.I}</strong></td>
+              <td class="text-center tot-col"><strong>${r.S}</strong></td>
+              <td class="text-center tot-col"><strong>${r.L}</strong></td>
+              <td class="text-center pct-col"><strong>${window.RekapHelper.fmtPersen(r.persen)}</strong></td>
+            </tr>`;
+        })
+        .join("") +
+      `<tr class="rekap-sum-row">
+        <td colspan="3" class="text-center"><strong>JUMLAH</strong></td>
+        ${months
+          .map((m) => {
+            const sm = sumByMonth[m];
+            return `
+              <td class="text-center"><strong>${sm.H}</strong></td>
+              <td class="text-center"><strong>${sm.A}</strong></td>
+              <td class="text-center"><strong>${sm.I}</strong></td>
+              <td class="text-center"><strong>${sm.S}</strong></td>
+              <td class="text-center"><strong>${sm.L}</strong></td>`;
+          })
+          .join("")}
+        <td class="text-center"><strong>${grand.H}</strong></td>
+        <td class="text-center"><strong>${grand.A}</strong></td>
+        <td class="text-center"><strong>${grand.I}</strong></td>
+        <td class="text-center"><strong>${grand.S}</strong></td>
+        <td class="text-center"><strong>${grand.L}</strong></td>
+        <td class="text-center"><strong>${window.RekapHelper.fmtPersen(grandPersen)}</strong></td>
+      </tr>`
+    : `<tr><td colspan="${totalCols}" class="empty-state">Belum ada data rekap absensi.</td></tr>`;
+
+  return `
+    <table class="data-table rekap-sem-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="text-center">No</th>
+          <th rowspan="2" class="print-att-name-th">${isGuru ? "Nama Guru / Tendik" : "Nama Siswa"}</th>
+          <th rowspan="2" class="text-center">${isGuru ? "NIP" : "NIS"}</th>
+          ${monthHeaders}
+          <th colspan="5" class="text-center">Jumlah</th>
+          <th rowspan="2" class="text-center">% Hadir</th>
+        </tr>
+        <tr>
+          ${subHeaders}
+          <th class="text-center">H</th>
+          <th class="text-center">A</th>
+          <th class="text-center">I</th>
+          <th class="text-center">S</th>
+          <th class="text-center">L</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+  `;
+}
+
+function buildStandardTableHtml(rows, isGuru) {
+  const sum = rows.reduce(
+    (acc, r) => {
+      acc.H += r.H; acc.A += r.A; acc.I += r.I; acc.S += r.S; acc.L += r.L;
+      return acc;
+    },
+    { H: 0, A: 0, I: 0, S: 0, L: 0 }
+  );
+  const sumPersen = window.RekapHelper.calcPersen(sum.H, sum.A, sum.I, sum.S);
+  const sumEfektif = sum.H + sum.A + sum.I + sum.S;
+
+  return `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="text-center">No</th>
+          <th class="print-att-name-th">${isGuru ? "Nama Guru / Tendik" : "Nama Siswa"}</th>
+          <th>${isGuru ? "NIP" : "NIS"}</th>
+          <th>${isGuru ? "Keterangan" : "Kelas"}</th>
+          <th class="text-center">Hadir</th>
+          <th class="text-center">Alpa</th>
+          <th class="text-center">Izin</th>
+          <th class="text-center">Sakit</th>
+          <th class="text-center">Libur</th>
+          <th class="text-center">Efektif</th>
+          <th class="text-center">% Hadir</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${
+          rows.length
+            ? rows
+                .map((r, i) => {
+                  const efektif = r.H + r.A + r.I + r.S;
+                  return `
+              <tr>
+                <td class="text-center">${i + 1}</td>
+                <td class="print-att-name">${window.UI.esc(r.nama)}</td>
+                <td>${window.UI.esc(isGuru ? r.nip : r.nis)}</td>
+                <td>${window.UI.esc(isGuru ? r.kategori : r.kelas)}</td>
+                <td class="text-center" style="font-weight:700;color:var(--st-h);">${r.H}</td>
+                <td class="text-center" style="font-weight:700;color:var(--st-a);">${r.A}</td>
+                <td class="text-center" style="font-weight:700;color:var(--st-i);">${r.I}</td>
+                <td class="text-center" style="font-weight:700;color:var(--st-s);">${r.S}</td>
+                <td class="text-center" style="font-weight:700;color:var(--st-l);">${r.L}</td>
+                <td class="text-center" style="font-weight:700;">${efektif}</td>
+                <td class="text-center" style="font-weight:800;">${window.RekapHelper.fmtPersen(r.persen)}</td>
+              </tr>`;
+                })
+                .join("") +
+              `<tr class="rekap-sum-row">
+                <td colspan="4" class="text-center"><strong>JUMLAH</strong></td>
+                <td class="text-center"><strong>${sum.H}</strong></td>
+                <td class="text-center"><strong>${sum.A}</strong></td>
+                <td class="text-center"><strong>${sum.I}</strong></td>
+                <td class="text-center"><strong>${sum.S}</strong></td>
+                <td class="text-center"><strong>${sum.L}</strong></td>
+                <td class="text-center"><strong>${sumEfektif}</strong></td>
+                <td class="text-center"><strong>${window.RekapHelper.fmtPersen(sumPersen)}</strong></td>
+              </tr>`
+            : `<tr><td colspan="11" class="empty-state">Belum ada data rekap absensi.</td></tr>`
+        }
+      </tbody>
+    </table>
+  `;
+}
+
 window.Views.rekap = function (container) {
   const st = window.Views.rekapState;
   const year = window.DataStore.getActiveYear();
@@ -82,79 +308,19 @@ window.Views.rekap = function (container) {
   }
   window.DataStore.carryOverFromPrevYearIfEmpty(year);
 
+  const months = window.RekapHelper.getMonthsRange(st.mode, st.monthIdx, st.semester);
   const periodText = window.RekapHelper.periodLabel(st.mode, st.monthIdx, st.semester, year);
-  const rows =
-    st.subTab === "guru"
-      ? window.RekapHelper.computeGuruRows(yd, st.mode, st.monthIdx, st.semester)
-      : window.RekapHelper.computeSiswaRows(yd, st.kelas, st.mode, st.monthIdx, st.semester);
+  const isGuru = st.subTab === "guru";
+  const rows = isGuru
+    ? window.RekapHelper.computeGuruRows(yd, st.mode, st.monthIdx, st.semester)
+    : window.RekapHelper.computeSiswaRows(yd, st.kelas, st.mode, st.monthIdx, st.semester);
 
-  const showJumlah = st.mode === "semester" || st.mode === "tahunan";
-  const sum = rows.reduce(
-    (acc, r) => {
-      acc.H += r.H;
-      acc.A += r.A;
-      acc.I += r.I;
-      acc.S += r.S;
-      acc.L += r.L;
-      return acc;
-    },
-    { H: 0, A: 0, I: 0, S: 0, L: 0 }
-  );
-  const grandSum = sum.H + sum.A + sum.I + sum.S + sum.L;
+  const tableHtml =
+    st.mode === "semester"
+      ? buildSemesterTableHtml(rows, months, isGuru)
+      : buildStandardTableHtml(rows, isGuru);
 
-  const tableHtml = `
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th class="text-center">No</th>
-          <th>${st.subTab === "guru" ? "Nama Guru / Tendik" : "Nama Siswa"}</th>
-          <th>${st.subTab === "guru" ? "NIP" : "NIS"}</th>
-          <th>${st.subTab === "guru" ? "Keterangan" : "Kelas"}</th>
-          <th class="text-center">Hadir</th>
-          <th class="text-center">Alpa</th>
-          <th class="text-center">Izin</th>
-          <th class="text-center">Sakit</th>
-          <th class="text-center">Libur</th>
-          ${showJumlah ? `<th class="text-center">Jumlah</th>` : ""}
-        </tr>
-      </thead>
-      <tbody>
-        ${
-          rows.length
-            ? rows
-                .map((r, i) => {
-                  const rowTot = r.H + r.A + r.I + r.S + r.L;
-                  return `
-              <tr>
-                <td class="text-center">${i + 1}</td>
-                <td>${window.UI.esc(r.nama)}</td>
-                <td>${window.UI.esc(st.subTab === "guru" ? r.nip : r.nis)}</td>
-                <td>${window.UI.esc(st.subTab === "guru" ? r.kategori : r.kelas)}</td>
-                <td class="text-center" style="font-weight:700;color:var(--st-h);">${r.H}</td>
-                <td class="text-center" style="font-weight:700;color:var(--st-a);">${r.A}</td>
-                <td class="text-center" style="font-weight:700;color:var(--st-i);">${r.I}</td>
-                <td class="text-center" style="font-weight:700;color:var(--st-s);">${r.S}</td>
-                <td class="text-center" style="font-weight:700;color:var(--st-l);">${r.L}</td>
-                ${showJumlah ? `<td class="text-center" style="font-weight:800;">${rowTot}</td>` : ""}
-              </tr>`;
-                })
-                .join("") +
-              (showJumlah
-                ? `<tr style="background:rgba(22,24,44,0.06);font-weight:800;">
-                    <td colspan="4" class="text-center"><strong>JUMLAH</strong></td>
-                    <td class="text-center"><strong>${sum.H}</strong></td>
-                    <td class="text-center"><strong>${sum.A}</strong></td>
-                    <td class="text-center"><strong>${sum.I}</strong></td>
-                    <td class="text-center"><strong>${sum.S}</strong></td>
-                    <td class="text-center"><strong>${sum.L}</strong></td>
-                    <td class="text-center"><strong>${grandSum}</strong></td>
-                   </tr>`
-                : "")
-            : `<tr><td colspan="${showJumlah ? 10 : 9}" class="empty-state">Belum ada data rekap absensi.</td></tr>`
-        }
-      </tbody>
-    </table>
-  `;
+  const noteHtml = `<p class="panel-sub" style="margin-top:10px;"><em>Catatan: Persentase kehadiran dihitung dari hari efektif (H &divide; (H+A+I+S) &times; 100%) tanpa memasukkan hari Minggu dan libur nasional.</em></p>`;
 
   container.innerHTML = `
     <div class="panel">
@@ -164,15 +330,15 @@ window.Views.rekap = function (container) {
           <p class="panel-sub">Terisi otomatis dari Daftar Absensi &mdash; ${periodText}.</p>
         </div>
         <button class="btn-primary" id="btnPrintRekap">
-          <i class="fa-solid fa-file-pdf"></i> Cetak PDF (A4 Landscape)
+          <i class="fa-solid fa-file-pdf"></i> Cetak PDF A4
         </button>
       </div>
 
       <div class="sub-tabs" id="rekapSubTabs">
-        <button class="sub-tab ${st.subTab === "guru" ? "active" : ""}" data-sub="guru">
-          <i class="fa-solid fa-chalkboard-user"></i> Rekap Guru & Tenaga Kependidikan
+        <button class="sub-tab ${isGuru ? "active" : ""}" data-sub="guru">
+          <i class="fa-solid fa-chalkboard-user"></i> Rekap Guru &amp; Tenaga Kependidikan
         </button>
-        <button class="sub-tab ${st.subTab === "siswa" ? "active" : ""}" data-sub="siswa">
+        <button class="sub-tab ${!isGuru ? "active" : ""}" data-sub="siswa">
           <i class="fa-solid fa-user-graduate"></i> Rekap Siswa
         </button>
       </div>
@@ -202,7 +368,7 @@ window.Views.rekap = function (container) {
         }
 
         ${
-          st.subTab === "siswa"
+          !isGuru
             ? `<select id="rekapKelasSelect" style="padding:8px 12px;border-radius:999px;border:1px solid var(--border);font:inherit;font-weight:700;">
                 ${window.CLASSES.map((c) => `<option value="${c}" ${c === st.kelas ? "selected" : ""}>Kelas ${c}</option>`).join("")}
                </select>`
@@ -211,6 +377,7 @@ window.Views.rekap = function (container) {
       </div>
 
       <div class="table-wrap">${tableHtml}</div>
+      ${noteHtml}
     </div>
   `;
 
@@ -241,14 +408,14 @@ window.Views.rekap = function (container) {
     window.Views.rekap(container);
   });
   container.querySelector("#btnPrintRekap")?.addEventListener("click", () => {
-    const title =
-      st.subTab === "guru"
-        ? "REKAPITULASI ABSENSI GURU DAN TENAGA KEPENDIDIKAN"
-        : `REKAPITULASI ABSENSI SISWA KELAS ${st.kelas}`;
+    const title = isGuru
+      ? "REKAPITULASI ABSENSI GURU DAN TENAGA KEPENDIDIKAN"
+      : `REKAPITULASI ABSENSI SISWA KELAS ${st.kelas}`;
+    const printNote = `<div style="margin-top:6px;font-size:7.5pt;"><em>Catatan: Persentase kehadiran = Hadir &divide; (Hadir + Alpa + Izin + Sakit) &times; 100%, tidak menghitung hari Minggu dan libur nasional.</em></div>`;
     window.UI.printPDF({
       title,
       subtitle: `Periode : ${periodText}`,
-      tableHtml
+      tableHtml: tableHtml + printNote
     });
   });
 };
