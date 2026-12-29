@@ -366,7 +366,7 @@ window.Views.absensi = function (container) {
         <thead>
           <tr>
             <th rowspan="2" class="text-center" style="width:20px;">No</th>
-            <th rowspan="2" style="width:140px;">${st.subTab === "guru" ? "Nama Guru / Tendik" : "Nama Siswa"}</th>
+            <th rowspan="2" class="print-att-name-th">${st.subTab === "guru" ? "Nama Guru / Tendik" : "Nama Siswa"}</th>
             <th colspan="${days}" class="text-center">Tanggal (${window.MONTHS[st.monthIdx]} ${year})</th>
             <th colspan="5" class="text-center">Jumlah</th>
           </tr>
