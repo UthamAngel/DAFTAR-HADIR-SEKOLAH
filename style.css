@@ -1524,3 +1524,231 @@ table.rekap-thn-table td {
     padding: 3px 2.5px !important;
   }
 }
+
+
+/* ===== Update v20: Fitur Cover Daftar (Pratinjau, Edit, & Cetak PDF A4) ===== */
+.ic-cover {
+  background: linear-gradient(135deg, #0f172a, #334155);
+}
+
+.cover-preview-stage {
+  background: #e2e8f0;
+  padding: 20px;
+  border-radius: 16px;
+  overflow-x: auto;
+  margin-bottom: 18px;
+}
+
+.cover-sheet {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  background: #fff;
+  color: #000;
+  font-family: "Times New Roman", Times, Georgia, serif;
+  padding: 9px;
+  border: 3px solid #000;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+  background-image:
+    repeating-linear-gradient(0deg, #000 0, #000 2px, transparent 2px, transparent 6px),
+    repeating-linear-gradient(90deg, #000 0, #000 2px, transparent 2px, transparent 6px);
+  background-size: 100% 100%;
+}
+
+.cover-frame-inner {
+  background: #fff;
+  border: 2.5px solid #000;
+  outline: 1.5px solid #000;
+  outline-offset: -6px;
+  padding: 26px 32px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 520px;
+  text-align: center;
+}
+
+.cover-kop {
+  line-height: 1.22;
+  color: #000;
+}
+
+.cover-kop-1 { font-size: 1.75rem; font-weight: 900; letter-spacing: 0.03em; }
+.cover-kop-2 { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.04em; }
+.cover-kop-3 { font-size: 1.85rem; font-weight: 900; letter-spacing: 0.02em; }
+.cover-kop-4 { font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
+
+.cover-ornament-bar {
+  margin: 12px 0 18px;
+  height: 14px;
+  background: #000;
+  border-top: 1.5px solid #000;
+  border-bottom: 1.5px solid #000;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+}
+
+.cover-ornament-dots {
+  display: block;
+  width: 100%;
+  border-top: 2px dotted #fff;
+}
+
+.cover-title-block {
+  margin: 6px 0 12px;
+  line-height: 1.16;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #000;
+}
+
+.cover-title-1,
+.cover-title-2 {
+  font-size: 2.25rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.cover-mid-row {
+  display: grid;
+  grid-template-columns: 1fr 220px 1fr;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 16px;
+  min-height: 200px;
+}
+
+.cover-side-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  height: 200px;
+}
+
+.cover-diag {
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #000;
+}
+
+.cover-diag-left { transform: rotate(-40deg); }
+.cover-diag-right { transform: rotate(40deg); }
+
+.cover-logo-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cover-center-logo {
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  display: block;
+  filter: grayscale(100%) contrast(1.25);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.cover-bottom-tp {
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: 6px;
+  color: #000;
+}
+
+.cover-editor-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+}
+
+.cover-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.cover-editor-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.cover-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-sm {
+  padding: 6px 11px !important;
+  font-size: 0.76rem !important;
+}
+
+@media print {
+  body.print-cover-mode #printCover,
+  body.print-cover-mode .print-thick-line,
+  body.print-cover-mode #printMainTitle,
+  body.print-cover-mode #printSubTitle,
+  body.print-cover-mode #printSignature {
+    display: none !important;
+  }
+
+  body.print-cover-mode #printBody {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body.print-cover-mode .cover-sheet {
+    max-width: none !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    page-break-inside: avoid;
+  }
+
+  body.print-cover-mode .cover-frame-inner {
+    min-height: 175mm;
+    padding: 12mm 14mm 10mm;
+  }
+
+  body.print-cover-mode .cover-kop-1 { font-size: 20pt; }
+  body.print-cover-mode .cover-kop-2 { font-size: 19pt; }
+  body.print-cover-mode .cover-kop-3 { font-size: 22pt; }
+  body.print-cover-mode .cover-kop-4 { font-size: 13pt; }
+  body.print-cover-mode .cover-title-1,
+  body.print-cover-mode .cover-title-2 { font-size: 28pt; }
+  body.print-cover-mode .cover-diag { font-size: 20pt; }
+  body.print-cover-mode .cover-center-logo { width: 52mm; height: 52mm; }
+  body.print-cover-mode .cover-bottom-tp { font-size: 20pt; }
+  body.print-cover-mode .cover-ornament-bar {
+    background: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@media (max-width: 720px) {
+  .cover-kop-1, .cover-kop-2 { font-size: 1.05rem; }
+  .cover-kop-3 { font-size: 1.15rem; }
+  .cover-title-1, .cover-title-2 { font-size: 1.35rem; }
+  .cover-mid-row { grid-template-columns: 1fr 120px 1fr; min-height: 140px; }
+  .cover-side-wrap { height: 140px; }
+  .cover-diag { font-size: 0.9rem; }
+  .cover-center-logo { width: 105px; height: 105px; }
+  .cover-bottom-tp { font-size: 1.05rem; }
+  .cover-frame-inner { min-height: 360px; padding: 16px 14px; }
+}

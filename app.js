@@ -161,6 +161,7 @@ window.App = {
     const container = document.getElementById("viewContainer");
     const map = {
       "data-umum": window.Views.dataUmum,
+      cover: window.Views.cover,
       identitas: window.Views.identitas,
       absensi: window.Views.absensi,
       rekap: window.Views.rekap,
