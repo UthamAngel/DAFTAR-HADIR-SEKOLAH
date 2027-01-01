@@ -62,6 +62,13 @@ window.AdminAuth = {
   },
 
   async loginAsViewer() {
+    // Mode offline: izinkan masuk sebagai Pelihat memakai cache data lokal
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      this.currentUser = null;
+      this.localViewer = true;
+      return { isAnonymous: true, offline: true };
+    }
+
     // Jika Firebase Auth tersedia, gunakan Anonymous Authentication
     if (window.FirebaseDB && window.FirebaseDB.auth) {
       try {

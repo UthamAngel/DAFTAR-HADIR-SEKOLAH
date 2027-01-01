@@ -4,6 +4,7 @@ window.App = {
   dataLoaded: false,
 
   async init() {
+    this.registerServiceWorker();
     this.bindGlobalEvents();
     this.lockCurtain();
     this.showCurtainLoading();
@@ -134,6 +135,14 @@ window.App = {
     setTimeout(() => {
       curtain.classList.add("opened", "hidden");
     }, 820);
+  },
+
+  registerServiceWorker() {
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.warn("Pendaftaran Service Worker gagal:", err);
+      });
+    }
   },
 
   bindGlobalEvents() {
